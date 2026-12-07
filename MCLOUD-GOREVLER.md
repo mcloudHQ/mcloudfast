@@ -172,7 +172,7 @@ Her kaydı yukarıdaki tablolara işle, sonra buradan sil. "tema dosyası yok"
 yazan kayıtlar (CI, kurulum, Pages) çoğunlukla mcloudfast'ı ilgilendirmez.
 Spicetify'a özgü olanlar (`hashed class`, `Spicetify bindings`) da öyle.
 
-<!-- mcloud-sync:start since=2026-11-30T16:05:48Z -->
+<!-- mcloud-sync:start since=2026-12-07T16:13:31Z -->
 - 2026-11-06 · [PR #164](https://github.com/mcloudHQ/mcloud/pull/164): Home: every card's text starts level under the artwork, one-line titles (#163) (STATUS.md değişti)
 - 2026-11-06 · [Issue #163](https://github.com/mcloudHQ/mcloud/issues/163): Inconsistent spacing and text alignment on homepage cards
 - 2026-11-06 · [PR #166](https://github.com/mcloudHQ/mcloud/pull/166): Artist and search shelves: the arrows show on hover, as circles of Home's glass (#165) (STATUS.md değişti)
@@ -269,4 +269,5 @@ Spicetify'a özgü olanlar (`hashed class`, `Spicetify bindings`) da öyle.
 - 2026-11-29 · [PR #252](https://github.com/mcloudHQ/mcloud/pull/252): Smoke: make two checks pass on Windows (#217 marquee wait, #75 sub-pixel tops) (tema dosyası yok)
 - 2026-11-29 · [PR #251](https://github.com/mcloudHQ/mcloud/pull/251): Song Suggestions card for Recommended and Find more (#250) (STATUS.md değişti)
 - 2026-11-29 · [Issue #250](https://github.com/mcloudHQ/mcloud/issues/250): \[Feature Request\] Redesign playlist sections to match Apple Music's Song Suggestions
+- 2026-12-06 · [Issue #253](https://github.com/mcloudHQ/mcloud/issues/253): double search icon
 <!-- mcloud-sync:end -->
