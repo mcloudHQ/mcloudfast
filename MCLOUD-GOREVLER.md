@@ -172,7 +172,7 @@ Her kaydı yukarıdaki tablolara işle, sonra buradan sil. "tema dosyası yok"
 yazan kayıtlar (CI, kurulum, Pages) çoğunlukla mcloudfast'ı ilgilendirmez.
 Spicetify'a özgü olanlar (`hashed class`, `Spicetify bindings`) da öyle.
 
-<!-- mcloud-sync:start since=2026-12-19T09:51:51Z -->
+<!-- mcloud-sync:start since=2026-12-20T09:55:24Z -->
 - 2026-11-06 · [PR #164](https://github.com/mcloudHQ/mcloud/pull/164): Home: every card's text starts level under the artwork, one-line titles (#163) (STATUS.md değişti)
 - 2026-11-06 · [Issue #163](https://github.com/mcloudHQ/mcloud/issues/163): Inconsistent spacing and text alignment on homepage cards
 - 2026-11-06 · [PR #166](https://github.com/mcloudHQ/mcloud/pull/166): Artist and search shelves: the arrows show on hover, as circles of Home's glass (#165) (STATUS.md değişti)
@@ -282,4 +282,6 @@ Spicetify'a özgü olanlar (`hashed class`, `Spicetify bindings`) da öyle.
 - 2026-12-18 · [PR #265](https://github.com/mcloudHQ/mcloud/pull/265): Version 2.11: What's New, a Monochrome accent, podcast page fixes, Recents covers and repeat one (#263, #264)
 - 2026-12-18 · [Issue #263](https://github.com/mcloudHQ/mcloud/issues/263): \[Bug Report\] Custom mix playlist covers stretch and break the layout on the Recents page
 - 2026-12-18 · [Issue #264](https://github.com/mcloudHQ/mcloud/issues/264): Repeat button indistinguishable between single repeat and loop
+- 2026-12-19 · [PR #267](https://github.com/mcloudHQ/mcloud/pull/267): Windows: mcloud's window buttons hide in full screen (#266)
+- 2026-12-19 · [Issue #266](https://github.com/mcloudHQ/mcloud/issues/266): Visible Windows Controls in Fullscreen
 <!-- mcloud-sync:end -->
