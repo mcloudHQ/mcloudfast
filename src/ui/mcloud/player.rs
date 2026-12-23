@@ -64,7 +64,7 @@ pub const PAGE_CLEARANCE: f32 = HEIGHT + BOTTOM;
 pub fn show(app: &mut App, ui: &mut egui::Ui, content: Rect) {
     let rect = capsule(content);
     let ctx = ui.ctx().clone();
-    egui::Area::new(Id::new("mcloud-player"))
+    egui::Area::new(Id::unique("mcloud-player"))
         .order(egui::Order::Middle)
         .fixed_pos(rect.min)
         .constrain(false)
@@ -79,9 +79,9 @@ pub fn show(app: &mut App, ui: &mut egui::Ui, content: Rect) {
                 && let Some(item) = app.now_playing_item()
             {
                 let context = app.editable_context_playlist();
-                egui::Popup::context_menu(&capsule_response)
-                    .frame(widgets::menu_frame(&palette))
-                    .show(|ui| widgets::item_menu(ui, app, &item, context.as_ref(), None));
+                widgets::menu(&capsule_response.ctx).show_context(&capsule_response, |ui| {
+                    widgets::item_menu(ui, app, &item, context.as_ref(), None)
+                });
             }
             let effect = if app.settings.mcloud_player_glass {
                 app.settings.mcloud_glass
@@ -110,11 +110,11 @@ pub(in crate::ui) fn panel_controls(app: &mut App, ui: &mut egui::Ui, rect: Rect
     if let Some(now) = &now {
         let scrub = ui.interact(
             strip,
-            Id::new("mcloud-np-scrubber"),
+            Id::unique("mcloud-np-scrubber"),
             Sense::click_and_drag(),
         );
         let scrubbing = ui.ctx().animate_bool_with_time(
-            Id::new("mcloud-np-scrubbing"),
+            Id::unique("mcloud-np-scrubbing"),
             scrub.hovered() || scrub.dragged(),
             0.2,
         );
@@ -242,10 +242,10 @@ fn button(
 ) -> egui::Response {
     let response = ui.interact(
         rect,
-        Id::new(("mcloud-player-button", label)),
+        Id::unique(("mcloud-player-button", label)),
         Sense::click(),
     );
-    response.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, label));
+    response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, label));
     let color = if response.hovered() && color == normal() {
         super::tone(Color32::WHITE, Color32::BLACK)
     } else {
@@ -486,8 +486,8 @@ fn extras(app: &mut App, ui: &mut egui::Ui, rect: Rect, now: Option<&NowPlaying>
     );
     let pointer = ui.input(|input| input.pointer.hover_pos());
     let now_s = ui.input(|input| input.time);
-    let open_id = Id::new("mcloud-volume-open");
-    let hover_start_id = Id::new("mcloud-volume-hover-start");
+    let open_id = Id::unique("mcloud-volume-open");
+    let hover_start_id = Id::unique("mcloud-volume-hover-start");
     let was_open = ui.data(|data| data.get_temp::<bool>(open_id).unwrap_or(false));
     let on_speaker = speaker_slot.is_some() && pointer.is_some_and(|at| speaker.contains(at));
     let speaker_ready = if on_speaker {
@@ -563,7 +563,10 @@ fn extras(app: &mut App, ui: &mut egui::Ui, rect: Rect, now: Option<&NowPlaying>
                 &gettext(locale, "Connect to a device"),
             );
             ui.ctx().data_mut(|data| {
-                data.insert_temp(Id::new(crate::ui::devices::BUTTON_RECT_ID), response.rect);
+                data.insert_temp(
+                    Id::unique(crate::ui::devices::BUTTON_RECT_ID),
+                    response.rect,
+                );
             });
             if response.clicked() && enabled {
                 app.actions.push(Action::ToggleDevicesPopup);
@@ -704,7 +707,7 @@ fn volume_capsule(
     }
     let response = ui.interact(
         track.expand2(vec2(4.0, 8.0)),
-        Id::new("mcloud-volume-track"),
+        Id::unique("mcloud-volume-track"),
         Sense::click_and_drag(),
     );
     response.widget_info(|| {
@@ -791,11 +794,11 @@ fn display(
     let strip = Rect::from_min_max(pos2(lcd.left(), lcd.bottom() - 17.0), lcd.max);
     let scrub = ui.interact(
         strip,
-        Id::new("mcloud-player-scrubber"),
+        Id::unique("mcloud-player-scrubber"),
         Sense::click_and_drag(),
     );
     let scrubbing = ui.ctx().animate_bool_with_time(
-        Id::new("mcloud-player-scrubbing"),
+        Id::unique("mcloud-player-scrubbing"),
         scrub.hovered() || scrub.dragged(),
         0.2,
     );
@@ -804,7 +807,11 @@ fn display(
     let artwork = app.settings.mcloud_player_artwork;
     let side = if artwork { inner.height() } else { 0.0 };
     let art = Rect::from_min_size(inner.min, Vec2::splat(side));
-    let art_response = ui.interact(art, Id::new("mcloud-player-art"), Sense::click_and_drag());
+    let art_response = ui.interact(
+        art,
+        Id::unique("mcloud-player-art"),
+        Sense::click_and_drag(),
+    );
     if artwork {
         ui.painter().add(
             egui::epaint::Shadow {
@@ -863,10 +870,11 @@ fn display(
             &gettext(locale, "More"),
         );
         let context = app.editable_context_playlist();
-        egui::Popup::menu(&response)
-            .frame(widgets::menu_frame(palette))
-            .align(egui::RectAlign::TOP_END)
-            .show(|ui| widgets::item_menu(ui, app, &item, context.as_ref(), None));
+        widgets::menu(&response.ctx)
+            .placement(fastframe_ui::PopoverPlacement::TopEnd)
+            .show(&response, |ui| {
+                widgets::item_menu(ui, app, &item, context.as_ref(), None)
+            });
     }
 
     let text_left = art.right() + 9.0;
@@ -892,7 +900,7 @@ fn display(
     let title_response = ui
         .interact(
             title_rect,
-            Id::new("mcloud-player-title"),
+            Id::unique("mcloud-player-title"),
             Sense::click_and_drag(),
         )
         .on_hover_cursor(egui::CursorIcon::PointingHand);
@@ -929,7 +937,7 @@ fn display(
                 pos2(title_rect.right() + 6.0 + 6.5, title_rect.center().y),
                 Vec2::splat(15.0),
             );
-            let response = ui.interact(star, Id::new("mcloud-player-star"), Sense::click());
+            let response = ui.interact(star, Id::unique("mcloud-player-star"), Sense::click());
             let color = if saved {
                 palette.accent
             } else {
@@ -962,7 +970,7 @@ fn display(
     let subtitle_response = ui
         .interact(
             subtitle_rect,
-            Id::new("mcloud-player-subtitle"),
+            Id::unique("mcloud-player-subtitle"),
             Sense::click_and_drag(),
         )
         .on_hover_cursor(egui::CursorIcon::PointingHand);
@@ -1028,20 +1036,19 @@ fn display(
     if let Some(item) = app.now_playing_item() {
         let context = app.editable_context_playlist();
         for response in [&art_menu, &title_response, &subtitle_response] {
-            egui::Popup::context_menu(response)
+            widgets::menu(&response.ctx)
                 .id(response.id.with("song-menu"))
-                .frame(widgets::menu_frame(palette))
-                .show(|ui| widgets::item_menu(ui, app, &item, context.as_ref(), None));
+                .show_context(response, |ui| {
+                    widgets::item_menu(ui, app, &item, context.as_ref(), None)
+                });
         }
     }
     let artists_with_id: Vec<_> = now.artists.iter().filter(|a| a.id.is_some()).collect();
     let album_id = now.album_id.clone().filter(|id| !id.is_empty());
     if !links && !artists_with_id.is_empty() && album_id.is_some() {
-        egui::Popup::menu(&subtitle_response)
-            .frame(widgets::menu_frame(palette))
-            .align(egui::RectAlign::TOP_START)
-            .show(|ui| {
-                ui.set_min_width(200.0);
+        widgets::menu(&subtitle_response.ctx)
+            .placement(fastframe_ui::PopoverPlacement::TopStart)
+            .show(&subtitle_response, |ui| {
                 if artists_with_id.len() == 1 {
                     if widgets::menu_item(
                         ui,
@@ -1055,7 +1062,6 @@ fn display(
                 } else {
                     let label = gettext(locale, "Go to Artist");
                     widgets::menu_submenu(ui, palette, Some(Icon::User), &label, |ui| {
-                        ui.set_min_width(200.0);
                         for artist in &artists_with_id {
                             if widgets::menu_item(ui, palette, Some(Icon::User), &artist.name)
                                 && let Some(id) = artist.id.clone()
@@ -1098,7 +1104,7 @@ fn display(
         let y = lcd.bottom() - 19.0 - 8.0;
         rolling_time(
             ui,
-            Id::new("mcloud-time-elapsed"),
+            Id::unique("mcloud-time-elapsed"),
             &util::format_duration_ms(shown_position),
             lcd.left() + 1.0,
             false,
@@ -1107,7 +1113,7 @@ fn display(
         );
         rolling_time(
             ui,
-            Id::new("mcloud-time-remaining"),
+            Id::unique("mcloud-time-remaining"),
             &format!(
                 "-{}",
                 util::format_duration_ms(duration.saturating_sub(shown_position))
@@ -1271,7 +1277,7 @@ pub(in crate::ui) fn marquee(
     let left = |galley: &std::sync::Arc<egui::Galley>| {
         pos2(rect.left(), rect.center().y - galley.size().y / 2.0)
     };
-    let start_id = Id::new("mcloud-marquee-start");
+    let start_id = Id::unique("mcloud-marquee-start");
     let active = ui.input(|input| input.focused && !input.viewport().minimized.unwrap_or(false));
     if full.size().x <= rect.width() || !moving || !active {
         let galley = widgets::ellipsized(ui, text, font, color, rect.width(), 1);

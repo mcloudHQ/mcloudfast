@@ -80,10 +80,9 @@ fn mcloud_feed(app: &mut App, ui: &mut egui::Ui) {
         if !ui.is_rect_visible(rect) {
             continue;
         }
-        let id = ui.id().with(("mcloud-feed", &album.uri));
+        let id = ui.scope_id().with(("mcloud-feed", &album.uri));
         let response = ui.interact(rect, id, Sense::click());
-        response
-            .widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, &album.name));
+        response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, &album.name));
         let hovered = ui.rect_contains_pointer(rect);
         ui.painter().rect_filled(
             rect,
@@ -150,9 +149,8 @@ fn mcloud_feed(app: &mut App, ui: &mut egui::Ui) {
             },
         );
         let star_response = ui.interact(star, id.with("star"), Sense::click());
-        star_response.widget_info(|| {
-            egui::WidgetInfo::labeled(egui::WidgetType::Button, true, label.as_ref())
-        });
+        star_response
+            .widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, label.as_ref()));
         ui.painter().circle_filled(
             star.center(),
             STAR / 2.0,
@@ -184,10 +182,11 @@ fn mcloud_feed(app: &mut App, ui: &mut egui::Ui) {
             app.actions
                 .push(Action::Open(Page::Album(album.id.clone())));
         }
-        egui::Popup::context_menu(&response)
+        widgets::menu(&response.ctx)
             .id(id.with("menu"))
-            .frame(widgets::menu_frame(&palette))
-            .show(|ui| widgets::context_menu_items(ui, app, &album.uri, &album.name, None));
+            .show_context(&response, |ui| {
+                widgets::context_menu_items(ui, app, &album.uri, &album.name, None)
+            });
     }
 }
 

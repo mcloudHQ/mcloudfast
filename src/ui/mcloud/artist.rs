@@ -294,10 +294,9 @@ pub(in crate::ui) fn loaded(
                     app.actions
                         .push(Action::Open(Page::Artist(artist.id.clone())));
                 }
-                egui::Popup::context_menu(&response)
+                widgets::menu(&response.ctx)
                     .id(ui.make_persistent_id(("related-artist-menu", &artist.uri)))
-                    .frame(widgets::menu_frame(&app.palette))
-                    .show(|ui| {
+                    .show_context(&response, |ui| {
                         widgets::context_menu_items(ui, app, &artist.uri, &artist.name, None)
                     });
             }
@@ -458,7 +457,7 @@ fn hero(app: &mut App, ui: &mut egui::Ui, artist: &Artist) {
     let play = Rect::from_center_size(pos2(rect.center().x, actions_y), Vec2::splat(PLAY));
     let context_here = app.playing_context_uri().as_deref() == Some(artist.uri.as_str());
     let playing_here = context_here && app.believed_playing();
-    let response = ui.interact(play, Id::new("mcloud-artist-play"), Sense::click());
+    let response = ui.interact(play, Id::unique("mcloud-artist-play"), Sense::click());
     ui.painter().add(
         egui::epaint::Shadow {
             offset: [0, 4],
@@ -488,8 +487,7 @@ fn hero(app: &mut App, ui: &mut egui::Ui, artist: &Artist) {
         PLAY_ICON * scale,
         top_tint,
     );
-    response
-        .widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, label.as_ref()));
+    response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, label.as_ref()));
     if response.on_hover_text(label.as_ref()).clicked() {
         if context_here {
             app.actions.push(Action::TogglePlay);
@@ -517,15 +515,14 @@ fn hero(app: &mut App, ui: &mut egui::Ui, artist: &Artist) {
         about,
         (false, 1.0),
     );
-    response
-        .widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, about, label.as_ref()));
+    response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, about, label.as_ref()));
     if about && response.on_hover_text(label.as_ref()).clicked() {
         open_about(ui.ctx(), &artist.uri);
     }
 
     let following = app.is_saved(&artist.uri).unwrap_or(false);
-    let bounce_id = Id::new(("mcloud-follow-bounce", &artist.uri));
-    let state_id = Id::new(("mcloud-follow-state", &artist.uri));
+    let bounce_id = Id::unique(("mcloud-follow-bounce", &artist.uri));
+    let state_id = Id::unique(("mcloud-follow-state", &artist.uri));
     let now_s = ui.input(|i| i.time);
     let prev_state = ui.ctx().data(|d| d.get_temp::<bool>(state_id));
     if prev_state != Some(following) {
@@ -574,7 +571,7 @@ fn hero(app: &mut App, ui: &mut egui::Ui, artist: &Artist) {
         (following, bounce_scale),
     );
     response.widget_info(|| {
-        egui::WidgetInfo::selected(egui::WidgetType::Checkbox, true, following, label.as_ref())
+        egui::WidgetInfo::selected(egui::Role::CheckBox, true, following, label.as_ref())
     });
     if response.on_hover_text(label.as_ref()).clicked() {
         ui.ctx().data_mut(|d| d.insert_temp(bounce_id, now_s));
@@ -608,7 +605,7 @@ fn side_button(
     enabled: bool,
     (active, scale): (bool, f32),
 ) -> egui::Response {
-    let response = ui.interact(rect, Id::new(id), Sense::click());
+    let response = ui.interact(rect, Id::unique(id), Sense::click());
     let painter = ui.painter();
     let fill = if active {
         if response.hovered() { 64 } else { 50 }
@@ -640,11 +637,11 @@ const ABOUT_WIDTH: f32 = 704.0;
 const ABOUT_RADIUS: f32 = 16.0;
 
 fn open_about(ctx: &egui::Context, uri: &str) {
-    ctx.data_mut(|data| data.insert_temp(Id::new(ABOUT_ID), uri.to_string()));
+    ctx.data_mut(|data| data.insert_temp(Id::unique(ABOUT_ID), uri.to_string()));
 }
 
 fn close_about(ctx: &egui::Context) {
-    ctx.data_mut(|data| data.remove::<String>(Id::new(ABOUT_ID)));
+    ctx.data_mut(|data| data.remove::<String>(Id::unique(ABOUT_ID)));
 }
 
 /// The ⓘ sheet, after Apple Music's About sheet as mcloud measures it: a
@@ -653,7 +650,7 @@ fn close_about(ctx: &egui::Context) {
 /// colour, the photo's own, held dark enough for white text. Scrolling, the
 /// photo drifts up at 0.4x and fades out between 0.257W and 0.541W.
 fn about_sheet(app: &mut App, ctx: &egui::Context, artist: &Artist) {
-    let open = ctx.data(|data| data.get_temp::<String>(Id::new(ABOUT_ID)));
+    let open = ctx.data(|data| data.get_temp::<String>(Id::unique(ABOUT_ID)));
     if open.as_deref() != Some(artist.uri.as_str()) {
         return;
     }
@@ -691,12 +688,16 @@ fn about_sheet(app: &mut App, ctx: &egui::Context, artist: &Artist) {
     };
     let mut close = ctx.input(|input| input.key_pressed(egui::Key::Escape));
 
-    egui::Area::new(Id::new("mcloud-artist-about-sheet"))
+    egui::Area::new(Id::unique("mcloud-artist-about-sheet"))
         .order(egui::Order::Foreground)
         .fixed_pos(screen.min)
         .show(ctx, |ui| {
             ui.set_min_size(screen.size());
-            let dim = ui.interact(screen, Id::new("mcloud-artist-about-dim"), Sense::click());
+            let dim = ui.interact(
+                screen,
+                Id::unique("mcloud-artist-about-dim"),
+                Sense::click(),
+            );
             if dim.clicked()
                 && dim
                     .interact_pointer_pos()
@@ -718,7 +719,7 @@ fn about_sheet(app: &mut App, ctx: &egui::Context, artist: &Artist) {
             ui.painter()
                 .rect_filled(card, CornerRadius::same(ABOUT_RADIUS as u8), background);
             // The card swallows clicks, so only the dim closes it.
-            ui.interact(card, Id::new("mcloud-artist-about-card"), Sense::click());
+            ui.interact(card, Id::unique("mcloud-artist-about-card"), Sense::click());
 
             let photo_slot = ui.painter().add(egui::Shape::Noop);
             let mut card_ui = ui.new_child(egui::UiBuilder::new().max_rect(card));
@@ -748,7 +749,7 @@ fn about_sheet(app: &mut App, ctx: &egui::Context, artist: &Artist) {
             if let Some(url) = about.photo.as_deref()
                 && let Some(texture) = picture(app, ui, url, Vec2::splat(width))
             {
-                let mesh = about_photo(texture, card, scroll.state.offset.y);
+                let mesh = about_photo(texture, card, scroll.state.clamped_offset().y);
                 ui.painter().set(photo_slot, egui::Shape::mesh(mesh));
             }
 
@@ -756,7 +757,7 @@ fn about_sheet(app: &mut App, ctx: &egui::Context, artist: &Artist) {
             let label = gettext(locale, "Close");
             let response = ui.interact(
                 close_rect,
-                Id::new("mcloud-artist-about-close"),
+                Id::unique("mcloud-artist-about-close"),
                 Sense::click(),
             );
             let fill = if response.hovered() { 150 } else { 121 };
@@ -767,7 +768,7 @@ fn about_sheet(app: &mut App, ctx: &egui::Context, artist: &Artist) {
             );
             theme::paint_icon(ui, Icon::McloudClose, close_rect, 20.0, Color32::WHITE);
             response.widget_info(|| {
-                egui::WidgetInfo::labeled(egui::WidgetType::Button, true, label.as_ref())
+                egui::WidgetInfo::labeled(egui::Role::Button, true, label.as_ref())
             });
             theme::focus_ring(ui, &response);
             if response.on_hover_text(label.as_ref()).clicked() {
@@ -1087,7 +1088,7 @@ fn floating_buttons(app: &mut App, ui: &mut egui::Ui, full: Rect, artist: &Artis
     ] {
         let response = ui.interact(
             rect,
-            Id::new(("mcloud-artist-float", label.as_ref())),
+            Id::unique(("mcloud-artist-float", label.as_ref())),
             Sense::click(),
         );
         if response.hovered() {
@@ -1095,9 +1096,8 @@ fn floating_buttons(app: &mut App, ui: &mut egui::Ui, full: Rect, artist: &Artis
                 .circle_filled(rect.center(), 16.0, Color32::from_white_alpha(31));
         }
         theme::paint_icon(ui, icon, rect, 18.0, Color32::WHITE);
-        response.widget_info(|| {
-            egui::WidgetInfo::labeled(egui::WidgetType::Button, true, label.as_ref())
-        });
+        response
+            .widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, label.as_ref()));
         theme::focus_ring(ui, &response);
         let response = response.on_hover_text(label.as_ref());
         match icon {
@@ -1112,10 +1112,9 @@ fn floating_buttons(app: &mut App, ui: &mut egui::Ui, full: Rect, artist: &Artis
                 }
             }
             _ => {
-                egui::Popup::menu(&response)
-                    .frame(widgets::menu_frame(&app.palette))
-                    .align(egui::RectAlign::BOTTOM_END)
-                    .show(|ui| {
+                widgets::menu(&response.ctx)
+                    .placement(fastframe_ui::PopoverPlacement::BottomEnd)
+                    .show(&response, |ui| {
                         widgets::context_menu_items(ui, app, &artist.uri, &artist.name, None)
                     });
             }
@@ -1323,10 +1322,11 @@ fn album_shelf(
                 app.actions
                     .push(Action::Open(Page::Album(album.id.clone())));
             }
-            egui::Popup::context_menu(&response)
+            widgets::menu(&response.ctx)
                 .id(ui.make_persistent_id(("discography-menu", &album.uri)))
-                .frame(widgets::menu_frame(&app.palette))
-                .show(|ui| widgets::context_menu_items(ui, app, &album.uri, &album.name, None));
+                .show_context(&response, |ui| {
+                    widgets::context_menu_items(ui, app, &album.uri, &album.name, None)
+                });
         }
     });
 }
@@ -1395,7 +1395,7 @@ pub(crate) fn card(
                 .galley(pos2(x(&galley), y + name_height + 2.0), galley, WHITE_60);
         }
     }
-    response.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, name));
+    response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, name));
     response.on_hover_cursor(egui::CursorIcon::PointingHand)
 }
 
@@ -1451,7 +1451,7 @@ fn latest_card(app: &mut App, ui: &mut egui::Ui, album: &Album, card_width: f32)
     let saved = app.is_saved(&album.uri).unwrap_or(false);
     let add_response = ui.interact(
         add,
-        Id::new(("mcloud-latest-add", &album.uri)),
+        Id::unique(("mcloud-latest-add", &album.uri)),
         Sense::click(),
     );
     ui.painter()
@@ -1589,7 +1589,7 @@ fn top_songs(
     let total_cols = tracks.len().div_ceil(SONG_ROWS);
     let col_w = top_songs_column_width(avail_width, total_cols);
     let step_x = col_w + 30.0;
-    let target_id = Id::new(("artist-top-songs-target", &artist.id));
+    let target_id = Id::unique(("artist-top-songs-target", &artist.id));
     let pending_offset = ui.ctx().data_mut(|d| {
         let v = d.get_temp::<f32>(target_id);
         d.remove::<f32>(target_id);
@@ -1639,7 +1639,7 @@ fn top_songs(
 
     let viewport = output.inner_rect;
     let content_w = output.content_size.x;
-    let offset_x = output.state.offset.x;
+    let offset_x = output.state.clamped_offset().x;
     let max_scroll = (content_w - viewport.width()).max(0.0);
     let hovered = ui
         .input(|i| i.pointer.hover_pos())
@@ -1652,7 +1652,7 @@ fn top_songs(
             );
             let resp = ui.interact(
                 next_btn,
-                Id::new(("artist-top-songs-next", &artist.id)),
+                Id::unique(("artist-top-songs-next", &artist.id)),
                 Sense::click(),
             );
             ui.painter().circle_filled(
@@ -1674,7 +1674,7 @@ fn top_songs(
             );
             let resp = ui.interact(
                 prev_btn,
-                Id::new(("artist-top-songs-prev", &artist.id)),
+                Id::unique(("artist-top-songs-prev", &artist.id)),
                 Sense::click(),
             );
             ui.painter().circle_filled(
@@ -1746,7 +1746,7 @@ fn song_row(
     );
     let more_response = ui.interact(
         more,
-        Id::new(("mcloud-song-more", &track.uri)),
+        Id::unique(("mcloud-song-more", &track.uri)),
         Sense::click(),
     );
     theme::paint_icon(
@@ -1757,10 +1757,10 @@ fn song_row(
         Color32::from_white_alpha(192),
     );
     let item = PlayableItem::Track(track.clone());
-    egui::Popup::menu(&more_response)
-        .frame(widgets::menu_frame(&app.palette))
-        .show(|ui| widgets::item_menu(ui, app, &item, None, None));
-    response.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, &track.name));
+    widgets::menu(&more_response.ctx).show(&more_response, |ui| {
+        widgets::item_menu(ui, app, &item, None, None)
+    });
+    response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, &track.name));
     response.clicked() && !more_response.hovered()
 }
 

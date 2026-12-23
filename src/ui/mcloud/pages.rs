@@ -180,12 +180,11 @@ pub(in crate::ui) fn hero(app: &mut App, ui: &mut egui::Ui, hero: Hero<'_>) {
     } else {
         Sense::hover()
     };
-    let response = ui.interact(art, Id::new("mcloud-hero-art"), sense);
+    let response = ui.interact(art, Id::unique("mcloud-hero-art"), sense);
     if let Some(url) = enlarged {
         let label = gettext(app.locale, "Enlarge cover");
-        response.widget_info(|| {
-            egui::WidgetInfo::labeled(egui::WidgetType::Button, true, label.as_ref())
-        });
+        response
+            .widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, label.as_ref()));
         if response
             .on_hover_cursor(egui::CursorIcon::PointingHand)
             .clicked()
@@ -234,8 +233,8 @@ pub(in crate::ui) fn hero(app: &mut App, ui: &mut egui::Ui, hero: Hero<'_>) {
         let start_y = art.bottom() + 16.0;
         let scroll_trigger = total_height + BUTTON + 16.0;
         ui.ctx().data_mut(|data| {
-            data.remove::<(u64, Rect)>(Id::new(ACTIONS_ID));
-            data.insert_temp(Id::new(HERO_SCROLL_THRESHOLD_ID), scroll_trigger);
+            data.remove::<(u64, Rect)>(Id::unique(ACTIONS_ID));
+            data.insert_temp(Id::unique(HERO_SCROLL_THRESHOLD_ID), scroll_trigger);
         });
         (row.left(), start_y, start_y + top_block_height + 6.0)
     } else {
@@ -244,8 +243,8 @@ pub(in crate::ui) fn hero(app: &mut App, ui: &mut egui::Ui, hero: Hero<'_>) {
         let actions = Rect::from_min_max(pos2(left, art.bottom() - BUTTON), row.max);
         let scroll_trigger = size;
         ui.ctx().data_mut(|data| {
-            data.insert_temp(Id::new(ACTIONS_ID), (pass, actions));
-            data.insert_temp(Id::new(HERO_SCROLL_THRESHOLD_ID), scroll_trigger);
+            data.insert_temp(Id::unique(ACTIONS_ID), (pass, actions));
+            data.insert_temp(Id::unique(HERO_SCROLL_THRESHOLD_ID), scroll_trigger);
         });
         let bottom_limit = actions.top() - 12.0 - desc_height;
         let room = Rect::from_min_max(art.min, pos2(art.right(), bottom_limit.max(art.top())));
@@ -268,7 +267,7 @@ pub(in crate::ui) fn hero(app: &mut App, ui: &mut egui::Ui, hero: Hero<'_>) {
         let target = names.iter().find_map(|(_, page)| page.clone());
         if let Some(target) = target {
             let response = ui
-                .interact(rect, Id::new("mcloud-hero-creator"), Sense::click())
+                .interact(rect, Id::unique("mcloud-hero-creator"), Sense::click())
                 .on_hover_cursor(egui::CursorIcon::PointingHand);
             if response.clicked() {
                 app.actions.push(Action::Open(target));
@@ -280,7 +279,7 @@ pub(in crate::ui) fn hero(app: &mut App, ui: &mut egui::Ui, hero: Hero<'_>) {
         if let Some((at, tooltip)) = &hero.byline_tooltip
             && *at >= names.len()
         {
-            ui.interact(rect, Id::new("mcloud-hero-details"), Sense::hover())
+            ui.interact(rect, Id::unique("mcloud-hero-details"), Sense::hover())
                 .on_hover_text(tooltip);
         }
     }
@@ -304,8 +303,8 @@ pub(in crate::ui) fn actions_row(
 ) {
     let pass = ui.ctx().cumulative_pass_nr();
     let band = ui.ctx().data_mut(|data| {
-        let band = data.get_temp::<(u64, Rect)>(Id::new(ACTIONS_ID));
-        data.remove::<(u64, Rect)>(Id::new(ACTIONS_ID));
+        let band = data.get_temp::<(u64, Rect)>(Id::unique(ACTIONS_ID));
+        data.remove::<(u64, Rect)>(Id::unique(ACTIONS_ID));
         band.filter(|(at, _)| *at == pass).map(|(_, rect)| rect)
     });
     let filtered = filter.as_ref().is_some_and(|f| !f.trim().is_empty());
@@ -352,7 +351,7 @@ pub(in crate::ui) fn actions_row(
 /// folds back into the magnifier once it is empty and loses focus.
 fn filter_tool(app: &mut App, ui: &mut egui::Ui, name: &str, filter: &mut String) {
     let palette = app.palette;
-    let id = Id::new(("collection-filter", name));
+    let id = Id::unique(("collection-filter", name));
     let open_id = id.with("open");
     let open = ui.data(|data| data.get_temp::<bool>(open_id).unwrap_or(false));
     if open || !filter.is_empty() {
@@ -385,7 +384,7 @@ fn filter_tool(app: &mut App, ui: &mut egui::Ui, name: &str, filter: &mut String
     };
     theme::paint_icon(ui, Icon::Search, rect, 17.0, colour);
     response.widget_info(|| {
-        egui::WidgetInfo::labeled(egui::WidgetType::Button, ui.is_enabled(), label.as_ref())
+        egui::WidgetInfo::labeled(egui::Role::Button, ui.is_enabled(), label.as_ref())
     });
     theme::focus_ring(ui, &response);
     if response.on_hover_text(label.as_ref()).clicked() {
@@ -451,127 +450,124 @@ pub(crate) fn sort_menu_button(app: &mut App, ui: &mut egui::Ui) {
     theme::focus_ring(ui, &response);
 
     if ui.is_enabled() {
-        egui::Popup::menu(&response)
-            .frame(widgets::menu_frame(&palette))
-            .show(|ui| {
-                ui.set_min_width(170.0);
-                let is_custom = (current_sort.is_none() && !is_liked)
-                    || current_sort
-                        == Some(TableSort {
-                            column: SortColumn::Index,
-                            ascending: true,
-                        });
-                let is_recent = (current_sort.is_none() && is_liked)
-                    || current_sort
-                        == Some(TableSort {
-                            column: SortColumn::Added,
-                            ascending: false,
-                        });
-                let is_title = current_sort.is_some_and(|s| s.column == SortColumn::Title);
-                let is_artist = current_sort.is_some_and(|s| s.column == SortColumn::Artist);
-                let is_album = current_sort.is_some_and(|s| s.column == SortColumn::Album);
-                let is_duration = current_sort.is_some_and(|s| s.column == SortColumn::Duration);
-
-                let mut next_sort = None;
-                let mut clear_sort = false;
-
-                let check = if is_custom { Some(Icon::Check) } else { None };
-                if widgets::menu_item(ui, &palette, check, &gettext(locale, "Custom order")) {
-                    clear_sort = true;
-                }
-
-                let check = if is_title { Some(Icon::Check) } else { None };
-                if widgets::menu_item(ui, &palette, check, &pgettext(locale, "column", "Title")) {
-                    let asc = if is_title {
-                        !current_sort.unwrap().ascending
-                    } else {
-                        true
-                    };
-                    next_sort = Some(TableSort {
-                        column: SortColumn::Title,
-                        ascending: asc,
+        widgets::menu(&response.ctx).show(&response, |ui| {
+            let is_custom = (current_sort.is_none() && !is_liked)
+                || current_sort
+                    == Some(TableSort {
+                        column: SortColumn::Index,
+                        ascending: true,
                     });
-                }
-
-                let check = if is_artist { Some(Icon::Check) } else { None };
-                if widgets::menu_item(ui, &palette, check, &gettext(locale, "Artist")) {
-                    let asc = if is_artist {
-                        !current_sort.unwrap().ascending
-                    } else {
-                        true
-                    };
-                    next_sort = Some(TableSort {
-                        column: SortColumn::Artist,
-                        ascending: asc,
+            let is_recent = (current_sort.is_none() && is_liked)
+                || current_sort
+                    == Some(TableSort {
+                        column: SortColumn::Added,
+                        ascending: false,
                     });
-                }
+            let is_title = current_sort.is_some_and(|s| s.column == SortColumn::Title);
+            let is_artist = current_sort.is_some_and(|s| s.column == SortColumn::Artist);
+            let is_album = current_sort.is_some_and(|s| s.column == SortColumn::Album);
+            let is_duration = current_sort.is_some_and(|s| s.column == SortColumn::Duration);
 
-                let check = if is_album { Some(Icon::Check) } else { None };
-                if widgets::menu_item(ui, &palette, check, &gettext(locale, "Album")) {
-                    let asc = if is_album {
-                        !current_sort.unwrap().ascending
+            let mut next_sort = None;
+            let mut clear_sort = false;
+
+            let check = if is_custom { Some(Icon::Check) } else { None };
+            if widgets::menu_item(ui, &palette, check, &gettext(locale, "Custom order")) {
+                clear_sort = true;
+            }
+
+            let check = if is_title { Some(Icon::Check) } else { None };
+            if widgets::menu_item(ui, &palette, check, &pgettext(locale, "column", "Title")) {
+                let asc = if is_title {
+                    !current_sort.unwrap().ascending
+                } else {
+                    true
+                };
+                next_sort = Some(TableSort {
+                    column: SortColumn::Title,
+                    ascending: asc,
+                });
+            }
+
+            let check = if is_artist { Some(Icon::Check) } else { None };
+            if widgets::menu_item(ui, &palette, check, &gettext(locale, "Artist")) {
+                let asc = if is_artist {
+                    !current_sort.unwrap().ascending
+                } else {
+                    true
+                };
+                next_sort = Some(TableSort {
+                    column: SortColumn::Artist,
+                    ascending: asc,
+                });
+            }
+
+            let check = if is_album { Some(Icon::Check) } else { None };
+            if widgets::menu_item(ui, &palette, check, &gettext(locale, "Album")) {
+                let asc = if is_album {
+                    !current_sort.unwrap().ascending
+                } else {
+                    true
+                };
+                next_sort = Some(TableSort {
+                    column: SortColumn::Album,
+                    ascending: asc,
+                });
+            }
+
+            let check = if is_recent { Some(Icon::Check) } else { None };
+            if widgets::menu_item(ui, &palette, check, &gettext(locale, "Recently added")) {
+                if is_liked {
+                    let asc = if is_recent {
+                        current_sort.is_none_or(|s| !s.ascending)
                     } else {
-                        true
+                        false
                     };
-                    next_sort = Some(TableSort {
-                        column: SortColumn::Album,
-                        ascending: asc,
-                    });
-                }
-
-                let check = if is_recent { Some(Icon::Check) } else { None };
-                if widgets::menu_item(ui, &palette, check, &gettext(locale, "Recently added")) {
-                    if is_liked {
-                        let asc = if is_recent {
-                            current_sort.is_none_or(|s| !s.ascending)
-                        } else {
-                            false
-                        };
-                        if !asc {
-                            clear_sort = true;
-                        } else {
-                            next_sort = Some(TableSort {
-                                column: SortColumn::Added,
-                                ascending: true,
-                            });
-                        }
+                    if !asc {
+                        clear_sort = true;
                     } else {
-                        let asc = if is_recent {
-                            !current_sort.unwrap().ascending
-                        } else {
-                            false
-                        };
                         next_sort = Some(TableSort {
                             column: SortColumn::Added,
-                            ascending: asc,
+                            ascending: true,
                         });
                     }
-                }
-
-                let check = if is_duration { Some(Icon::Check) } else { None };
-                if widgets::menu_item(ui, &palette, check, &gettext(locale, "Duration")) {
-                    let asc = if is_duration {
+                } else {
+                    let asc = if is_recent {
                         !current_sort.unwrap().ascending
                     } else {
-                        true
+                        false
                     };
                     next_sort = Some(TableSort {
-                        column: SortColumn::Duration,
+                        column: SortColumn::Added,
                         ascending: asc,
                     });
                 }
+            }
 
-                if clear_sort {
-                    app.table_sorts.remove(&page);
-                    app.note_session_change();
-                    ui.close();
-                } else if let Some(sort) = next_sort {
-                    app.table_sorts.insert(page.clone(), sort);
-                    app.note_session_change();
-                    app.actions.push(Action::LoadMore(page.clone()));
-                    ui.close();
-                }
-            });
+            let check = if is_duration { Some(Icon::Check) } else { None };
+            if widgets::menu_item(ui, &palette, check, &gettext(locale, "Duration")) {
+                let asc = if is_duration {
+                    !current_sort.unwrap().ascending
+                } else {
+                    true
+                };
+                next_sort = Some(TableSort {
+                    column: SortColumn::Duration,
+                    ascending: asc,
+                });
+            }
+
+            if clear_sort {
+                app.table_sorts.remove(&page);
+                app.note_session_change();
+                ui.close();
+            } else if let Some(sort) = next_sort {
+                app.table_sorts.insert(page.clone(), sort);
+                app.note_session_change();
+                app.actions.push(Action::LoadMore(page.clone()));
+                ui.close();
+            }
+        });
     }
 }
 
@@ -619,7 +615,7 @@ pub(crate) fn chip(ui: &mut egui::Ui, label: &str, active: bool) -> egui::Respon
     let size = vec2(galley.size().x + 24.0, 32.0);
     let (rect, response) = ui.allocate_exact_size(size, Sense::click());
     response.widget_info(|| {
-        egui::WidgetInfo::selected(egui::WidgetType::Button, ui.is_enabled(), active, label)
+        egui::WidgetInfo::selected(egui::Role::Button, ui.is_enabled(), active, label)
     });
     if ui.is_rect_visible(rect) {
         let fill = match (active, response.hovered()) {
@@ -740,77 +736,73 @@ fn controls(app: &mut App, ui: &mut egui::Ui, actions: &Actions<'_>, filtered: b
             palette.secondary,
             &gettext(locale, "More"),
         );
-        egui::Popup::menu(&more)
-            .frame(widgets::menu_frame(&palette))
-            .show(|ui| {
-                if let Some(seed) = &actions.save_radio {
-                    ui.set_min_width(200.0);
-                    ui.set_max_width(300.0);
-                    if widgets::menu_item(
-                        ui,
-                        &palette,
-                        Some(Icon::CirclePlus),
-                        &gettext(locale, "Save as playlist"),
-                    ) {
-                        app.actions.push(Action::SaveRadio(seed.clone()));
-                    }
-                } else {
-                    widgets::context_menu_items(
-                        ui,
-                        app,
-                        uri,
-                        actions.name,
-                        actions.owned_playlist.as_ref(),
-                    );
-                }
-                let current_page = app.page().clone();
-                if matches!(
-                    current_page,
-                    Page::Album(_) | Page::Playlist(_) | Page::LikedSongs
+        widgets::menu(&more.ctx).show(&more, |ui| {
+            if let Some(seed) = &actions.save_radio {
+                if widgets::menu_item(
+                    ui,
+                    &palette,
+                    Some(Icon::CirclePlus),
+                    &gettext(locale, "Save as playlist"),
                 ) {
-                    widgets::menu_separator(ui, &palette);
-                    let is_album = matches!(current_page, Page::Album(_));
-                    let numbers_on = if is_album {
-                        app.settings.mcloud_album_numbers
+                    app.actions.push(Action::SaveRadio(seed.clone()));
+                }
+            } else {
+                widgets::context_menu_items(
+                    ui,
+                    app,
+                    uri,
+                    actions.name,
+                    actions.owned_playlist.as_ref(),
+                );
+            }
+            let current_page = app.page().clone();
+            if matches!(
+                current_page,
+                Page::Album(_) | Page::Playlist(_) | Page::LikedSongs
+            ) {
+                widgets::menu_separator(ui, &palette);
+                let is_album = matches!(current_page, Page::Album(_));
+                let numbers_on = if is_album {
+                    app.settings.mcloud_album_numbers
+                } else {
+                    app.settings.mcloud_playlist_numbers
+                };
+                if widgets::menu_item(ui, &palette, numbers_on.then_some(Icon::Check), "#") {
+                    if is_album {
+                        app.settings.mcloud_album_numbers = !numbers_on;
                     } else {
-                        app.settings.mcloud_playlist_numbers
-                    };
-                    if widgets::menu_item(ui, &palette, numbers_on.then_some(Icon::Check), "#") {
-                        if is_album {
-                            app.settings.mcloud_album_numbers = !numbers_on;
-                        } else {
-                            app.settings.mcloud_playlist_numbers = !numbers_on;
-                        }
-                        app.actions.push(Action::SettingsChanged);
+                        app.settings.mcloud_playlist_numbers = !numbers_on;
                     }
-                    let header_on = app.settings.mcloud_tracklist_header;
+                    app.actions.push(Action::SettingsChanged);
+                }
+                let header_on = app.settings.mcloud_tracklist_header;
+                if widgets::menu_item(
+                    ui,
+                    &palette,
+                    header_on.then_some(Icon::Check),
+                    &pgettext(locale, "column", "Title"),
+                ) {
+                    app.settings.mcloud_tracklist_header = !header_on;
+                    app.actions.push(Action::SettingsChanged);
+                }
+                if is_album {
+                    let artist_on = !app.settings.mcloud_album_clean;
                     if widgets::menu_item(
                         ui,
                         &palette,
-                        header_on.then_some(Icon::Check),
-                        &pgettext(locale, "column", "Title"),
+                        artist_on.then_some(Icon::Check),
+                        &gettext(locale, "Artist"),
                     ) {
-                        app.settings.mcloud_tracklist_header = !header_on;
+                        app.settings.mcloud_album_clean = artist_on;
                         app.actions.push(Action::SettingsChanged);
                     }
-                    if is_album {
-                        let artist_on = !app.settings.mcloud_album_clean;
-                        if widgets::menu_item(
-                            ui,
-                            &palette,
-                            artist_on.then_some(Icon::Check),
-                            &gettext(locale, "Artist"),
-                        ) {
-                            app.settings.mcloud_album_clean = artist_on;
-                            app.actions.push(Action::SettingsChanged);
-                        }
-                    }
                 }
-                if let Some((page, loading)) = &actions.reload {
-                    widgets::menu_separator(ui, &palette);
-                    crate::ui::collection::refresh_menu_item(app, ui, page, *loading);
-                }
-            });
+            }
+            if let Some((page, loading)) = &actions.reload {
+                widgets::menu_separator(ui, &palette);
+                crate::ui::collection::refresh_menu_item(app, ui, page, *loading);
+            }
+        });
     }
 }
 
@@ -856,9 +848,7 @@ fn pill(
     let content = 15.0 + 5.0 + text.size().x;
     let width = (content + 32.0).max(PLAY_WIDTH);
     let (rect, response) = ui.allocate_exact_size(vec2(width, BUTTON), Sense::click());
-    response.widget_info(|| {
-        egui::WidgetInfo::labeled(egui::WidgetType::Button, ui.is_enabled(), label)
-    });
+    response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, ui.is_enabled(), label));
     if ui.is_rect_visible(rect) {
         let fill = if response.hovered() {
             crate::ui::mcloud::ink(38)
@@ -904,9 +894,7 @@ fn round_button(
     label: &str,
 ) -> egui::Response {
     let (rect, response) = ui.allocate_exact_size(egui::Vec2::splat(BUTTON), Sense::click());
-    response.widget_info(|| {
-        egui::WidgetInfo::labeled(egui::WidgetType::Button, ui.is_enabled(), label)
-    });
+    response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, ui.is_enabled(), label));
     if ui.is_rect_visible(rect) {
         let (fill, color) = if response.hovered() {
             (
@@ -1056,10 +1044,11 @@ fn more_by_shelf(
                     app.actions
                         .push(Action::Open(Page::Album(other.id.clone())));
                 }
-                egui::Popup::context_menu(&response)
+                widgets::menu(&response.ctx)
                     .id(ui.make_persistent_id(("album-more-by-menu", &other.uri)))
-                    .frame(widgets::menu_frame(&app.palette))
-                    .show(|ui| widgets::context_menu_items(ui, app, &other.uri, &other.name, None));
+                    .show_context(&response, |ui| {
+                        widgets::context_menu_items(ui, app, &other.uri, &other.name, None)
+                    });
             }
         },
     );

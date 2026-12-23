@@ -237,9 +237,13 @@ fn mcloud_grid(app: &mut App, ui: &mut egui::Ui) {
                 ),
             vec2(tile_width, tile_height),
         );
-        let response = ui.interact(rect, ui.id().with(("browse-tile", index)), Sense::click());
+        let response = ui.interact(
+            rect,
+            ui.scope_id().with(("browse-tile", index)),
+            Sense::click(),
+        );
         response.widget_info(|| {
-            egui::WidgetInfo::labeled(egui::WidgetType::Button, true, tile.name.as_str())
+            egui::WidgetInfo::labeled(egui::Role::Button, true, tile.name.as_str())
         });
         if ui.is_rect_visible(rect) {
             let fill = if response.hovered() {
@@ -324,7 +328,7 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
                 let (rect, response) =
                     ui.allocate_exact_size(vec2(tile_width, tile_height), Sense::click());
                 response.widget_info(|| {
-                    egui::WidgetInfo::labeled(egui::WidgetType::Button, true, category.name)
+                    egui::WidgetInfo::labeled(egui::Role::Button, true, category.name)
                 });
                 let fill = if response.hovered() {
                     category.colour.lerp_to_gamma(Color32::WHITE, 0.08)

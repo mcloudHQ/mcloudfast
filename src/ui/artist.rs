@@ -197,18 +197,16 @@ pub fn show(app: &mut App, ui: &mut egui::Ui, id: &str) {
                                     app.actions
                                         .push(Action::Open(Page::Album(album.id.clone())));
                                 }
-                                widgets::context_popup(&card.response, card.more)
-                                    .id(ui.make_persistent_id(("discography-menu", &album.uri)))
-                                    .frame(widgets::menu_frame(&palette))
-                                    .show(|ui| {
-                                        widgets::context_menu_items(
-                                            ui,
-                                            app,
-                                            &album.uri,
-                                            &album.name,
-                                            None,
-                                        )
-                                    });
+                                let id = ui.make_persistent_id(("discography-menu", &album.uri));
+                                widgets::card_context_menu(&card, id, |ui| {
+                                    widgets::context_menu_items(
+                                        ui,
+                                        app,
+                                        &album.uri,
+                                        &album.name,
+                                        None,
+                                    )
+                                });
                             }
                         });
                         if list.loading {
@@ -301,14 +299,18 @@ pub fn show(app: &mut App, ui: &mut egui::Ui, id: &str) {
                                 .push(Action::Open(Page::Artist(artist.id.clone())));
                         }
                         widgets::card_context_menu(
-                            ui,
                             &card,
                             ui.make_persistent_id(("related-artist-menu", &artist.uri)),
-                            &palette,
-                        )
-                        .show(|ui| {
-                            widgets::context_menu_items(ui, app, &artist.uri, &artist.name, None)
-                        });
+                            |ui| {
+                                widgets::context_menu_items(
+                                    ui,
+                                    app,
+                                    &artist.uri,
+                                    &artist.name,
+                                    None,
+                                )
+                            },
+                        );
                     }
                 });
             }
@@ -385,7 +387,7 @@ fn upcoming_release(
     );
     response.widget_info(|| {
         egui::WidgetInfo::labeled(
-            egui::WidgetType::Button,
+            egui::Role::Button,
             ui.is_enabled(),
             format!("{heading}: {}", release.name),
         )
@@ -575,9 +577,9 @@ fn artist_actions(app: &mut App, ui: &mut egui::Ui, artist: &Artist) {
             palette.text,
             &gettext(locale, "More"),
         );
-        egui::Popup::menu(&more)
-            .frame(widgets::menu_frame(&palette))
-            .show(|ui| widgets::context_menu_items(ui, app, &artist.uri, &artist.name, None));
+        fastframe_ui::Menu::new().show(&more, |ui| {
+            widgets::context_menu_items(ui, app, &artist.uri, &artist.name, None)
+        });
     });
     ui.add_space(20.0);
 }

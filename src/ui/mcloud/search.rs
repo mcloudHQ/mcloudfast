@@ -415,9 +415,9 @@ fn top_plate(app: &mut App, ui: &mut egui::Ui, rect: Rect, item: &Row<'_>) {
             false,
         ),
     };
-    let id = Id::new(("mcloud-top-result", &uri));
+    let id = Id::unique(("mcloud-top-result", &uri));
     let response = ui.interact(rect, id, Sense::click());
-    response.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, &name));
+    response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, &name));
     if let Row::Artist(artist) = item {
         widgets::prefetch_artist_on_hover(ui.ctx(), &response, &artist.id, &mut app.actions);
     }
@@ -516,18 +516,13 @@ fn top_plate(app: &mut App, ui: &mut egui::Ui, rect: Rect, item: &Row<'_>) {
                 .push(Action::Open(Page::Album(album.id.clone()))),
         }
     }
-    let menu = widgets::context_popup(&response, more_clicked)
-        .id(menu_id)
-        .frame(widgets::menu_frame(&palette));
-    match item {
+    widgets::context_popup(&response, more_clicked, menu_id, |ui| match item {
         Row::Song(track) => {
             let item = PlayableItem::Track((*track).clone());
-            menu.show(|ui| widgets::item_menu(ui, app, &item, None, None));
+            widgets::item_menu(ui, app, &item, None, None);
         }
-        _ => {
-            menu.show(|ui| widgets::context_menu_items(ui, app, &uri, &name, None));
-        }
-    }
+        _ => widgets::context_menu_items(ui, app, &uri, &name, None),
+    });
 }
 
 /// The artwork dimmed under a song's play glyph, on hover.
@@ -582,8 +577,7 @@ fn more_button(app: &App, ui: &egui::Ui, rect: Rect, id: Id) -> bool {
     let palette = app.palette;
     let response = ui.interact(rect, id, Sense::click());
     let label = gettext(app.locale, "More options");
-    response
-        .widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, label.as_ref()));
+    response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, label.as_ref()));
     let colour = if response.hovered() {
         palette.accent
     } else {
@@ -599,9 +593,9 @@ fn more_button(app: &App, ui: &egui::Ui, rect: Rect, id: Id) -> bool {
 fn song_row(app: &mut App, ui: &mut egui::Ui, rect: Rect, track: &Track, rule: bool) {
     let palette = app.palette;
     let art_px = app.art_px(SONG_ART);
-    let id = Id::new(("mcloud-search-song", &track.uri));
+    let id = Id::unique(("mcloud-search-song", &track.uri));
     let response = ui.interact(rect, id, Sense::click());
-    response.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, &track.name));
+    response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, &track.name));
     let hovered = ui.rect_contains_pointer(rect);
     let art = Rect::from_center_size(
         pos2(rect.left() + SONG_ART / 2.0, rect.center().y),
@@ -669,7 +663,6 @@ fn finish_song(
     track: &Track,
     id: Id,
 ) {
-    let palette = app.palette;
     let menu_id = ui.make_persistent_id(("mcloud-song-menu", &track.uri));
     let more = Rect::from_center_size(
         pos2(rect.right() - 14.0, rect.center().y),
@@ -684,10 +677,9 @@ fn finish_song(
         });
     }
     let item = PlayableItem::Track(track.clone());
-    widgets::context_popup(response, more_clicked)
-        .id(menu_id)
-        .frame(widgets::menu_frame(&palette))
-        .show(|ui| widgets::item_menu(ui, app, &item, None, None));
+    widgets::context_popup(response, more_clicked, menu_id, |ui| {
+        widgets::item_menu(ui, app, &item, None, None)
+    });
 }
 
 /// A kind's page: a large title, then the table or the grid.
@@ -775,12 +767,15 @@ fn kind_page(app: &mut App, ui: &mut egui::Ui, results: &SearchResults, kind: Se
         SearchFilter::All => {}
     }
     // The next page comes as this one nears its end.
-    if results.has_more(kind) {
+    let loading = kind
+        .kind()
+        .is_some_and(|kind| app.search.more.is_some_and(|(more, _)| more == kind));
+    if loading || app.can_load_more_of(kind).is_some() {
         let (end, _) = ui.allocate_exact_size(vec2(ui.available_width(), 1.0), Sense::hover());
-        if ui.is_rect_visible(end.expand2(vec2(0.0, 800.0))) {
+        if !loading && ui.is_rect_visible(end.expand2(vec2(0.0, 800.0))) {
             app.actions.push(Action::SearchMore(kind));
         }
-        if app.search.more_pending {
+        if loading {
             ui.horizontal(|ui| {
                 ui.add_space(SIDE);
                 widgets::loading_row(ui, &palette, app.locale);
@@ -884,11 +879,10 @@ fn song_table(app: &mut App, ui: &mut egui::Ui, tracks: &[Track]) {
             rect.bottom() - 0.5,
             egui::Stroke::new(1.0, palette.text.gamma_multiply(0.08)),
         );
-        let id = Id::new(("mcloud-search-table", &track.uri));
+        let id = Id::unique(("mcloud-search-table", &track.uri));
         let song_cell = Rect::from_min_max(rect.min, pos2(left + columns[1], rect.bottom()));
         let response = ui.interact(song_cell, id, Sense::click());
-        response
-            .widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, &track.name));
+        response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, &track.name));
         let art = Rect::from_center_size(
             pos2(rect.left() + TABLE_ART / 2.0, rect.center().y),
             Vec2::splat(TABLE_ART),
@@ -969,10 +963,9 @@ fn song_table(app: &mut App, ui: &mut egui::Ui, tracks: &[Track]) {
             });
         }
         let item = PlayableItem::Track(track.clone());
-        widgets::context_popup(&response, more_clicked)
-            .id(menu_id)
-            .frame(widgets::menu_frame(&palette))
-            .show(|ui| widgets::item_menu(ui, app, &item, None, None));
+        widgets::context_popup(&response, more_clicked, menu_id, |ui| {
+            widgets::item_menu(ui, app, &item, None, None)
+        });
     }
 }
 
@@ -995,7 +988,7 @@ fn table_link(
     let response = ui
         .interact(rect, id, Sense::click())
         .on_hover_cursor(egui::CursorIcon::PointingHand);
-    response.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Link, true, text));
+    response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Link, true, text));
     let colour = if response.hovered() {
         palette.text
     } else {
@@ -1224,10 +1217,10 @@ fn collect_result_suggestions(
 /// Draws the macOS 27 Music search suggestions popover below `field_rect` when
 /// the toolbar search box is focused and non-empty.
 pub(crate) fn suggestions_popup(app: &mut App, ctx: &egui::Context, field_rect: Rect) {
-    let search_id = Id::new("global-search");
+    let search_id = Id::unique("global-search");
     let focused = ctx.memory(|m| m.has_focus(search_id));
     let query = app.search.query.trim().to_string();
-    let dismiss_id = Id::new("mcloud-search-popup-dismissed");
+    let dismiss_id = Id::unique("mcloud-search-popup-dismissed");
     if query.is_empty() {
         ctx.data_mut(|d| d.remove::<String>(dismiss_id));
         return;
@@ -1240,7 +1233,7 @@ pub(crate) fn suggestions_popup(app: &mut App, ctx: &egui::Context, field_rect: 
     if dismissed_for.as_deref() == Some(query.as_str()) {
         return;
     }
-    let pointer_in_popup_id = Id::new("mcloud-search-popup-hovered");
+    let pointer_in_popup_id = Id::unique("mcloud-search-popup-hovered");
     let was_hovered = ctx
         .data(|d| d.get_temp::<bool>(pointer_in_popup_id))
         .unwrap_or(false);
@@ -1288,7 +1281,7 @@ pub(crate) fn suggestions_popup(app: &mut App, ctx: &egui::Context, field_rect: 
         ),
     );
 
-    let area_resp = egui::Area::new(Id::new("mcloud-search-suggestions-popup"))
+    let area_resp = egui::Area::new(Id::unique("mcloud-search-suggestions-popup"))
         .order(egui::Order::Foreground)
         .fixed_pos(popup_rect.min)
         .show(ctx, |ui| {
@@ -1378,7 +1371,7 @@ pub(crate) fn suggestions_popup(app: &mut App, ctx: &egui::Context, field_rect: 
                     Rect::from_min_size(pos2(rect.left(), y), vec2(rect.width(), QUERY_ROW_HEIGHT));
                 let resp = ui.interact(
                     row_rect,
-                    Id::new(("mcloud-search-sug-q", idx)),
+                    Id::unique(("mcloud-search-sug-q", idx)),
                     Sense::click(),
                 );
                 let selected = resp.hovered();
@@ -1465,7 +1458,7 @@ pub(crate) fn suggestions_popup(app: &mut App, ctx: &egui::Context, field_rect: 
                 );
                 let resp = ui.interact(
                     row_rect,
-                    Id::new(("mcloud-search-sug-r", idx, &item.uri)),
+                    Id::unique(("mcloud-search-sug-r", idx, &item.uri)),
                     Sense::click(),
                 );
                 let selected = resp.hovered();

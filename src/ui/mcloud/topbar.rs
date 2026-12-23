@@ -60,11 +60,11 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
         fastframe_titlebar::drag(ui, band);
     }
 
-    let scrolled_id = Id::new(("page-scrolled", app.page().encode()));
+    let scrolled_id = Id::unique(("page-scrolled", app.page().encode()));
     let (scrolled, hero_threshold) = ui.ctx().data(|data| {
         (
             data.get_temp::<f32>(scrolled_id).unwrap_or(0.0),
-            data.get_temp::<f32>(Id::new(super::pages::HERO_SCROLL_THRESHOLD_ID)),
+            data.get_temp::<f32>(Id::unique(super::pages::HERO_SCROLL_THRESHOLD_ID)),
         )
     });
     let progress = scroll_progress(app.page(), scrolled, hero_threshold);
@@ -135,7 +135,7 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
             || (app.can_go_forward() && right_half.contains(pos))
     });
     let capsule_scale = ui.ctx().animate_value_with_time(
-        Id::new("mcloud-history-capsule-scale"),
+        Id::unique("mcloud-history-capsule-scale"),
         if capsule_pressed { 1.06 } else { 1.0 },
         crate::motion::seconds(ui.ctx(), 0.16),
     );
@@ -167,12 +167,11 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
     for (rect, icon, enabled, label, action) in halves {
         let response = ui.interact(
             rect,
-            Id::new(("mcloud-history", label.as_ref())),
+            Id::unique(("mcloud-history", label.as_ref())),
             Sense::click(),
         );
-        response.widget_info(|| {
-            egui::WidgetInfo::labeled(egui::WidgetType::Button, enabled, label.as_ref())
-        });
+        response
+            .widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, enabled, label.as_ref()));
         if enabled && response.hovered() {
             ui.painter().rect_filled(
                 rect.shrink(2.0),
@@ -243,9 +242,9 @@ fn circle(
     label: &str,
     effect: crate::settings::GlassEffect,
 ) -> egui::Response {
-    let id = Id::new(("mcloud-toolbar", label));
+    let id = Id::unique(("mcloud-toolbar", label));
     let response = ui.interact(rect, id, Sense::click());
-    response.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, enabled, label));
+    response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, enabled, label));
     let hovered = response.hovered();
     let pressed = enabled && response.is_pointer_button_down_on();
     let scale = ui.ctx().animate_value_with_time(

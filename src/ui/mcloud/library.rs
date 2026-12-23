@@ -71,7 +71,7 @@ pub(in crate::ui) fn show(
     ui.painter().galley(rect.min, galley, palette.text);
 
     // The tools are kept for the session, one set per view.
-    let tools_id = Id::new(("mcloud-library-tools", page.encode()));
+    let tools_id = Id::unique(("mcloud-library-tools", page.encode()));
     let mut tools = ui.data(|data| data.get_temp::<Tools>(tools_id).unwrap_or_default());
     if !entries.is_empty() {
         // mcloud's 8pt under the title and 14pt over the tools, less
@@ -121,7 +121,7 @@ pub(in crate::ui) fn show(
                 .font(theme::regular(13.0))
                 .frame(egui::Frame::NONE)
                 .margin(egui::Margin::ZERO)
-                .vertical_align(egui::Align::Center)
+                .align(egui::Align2::LEFT_CENTER)
                 .desired_width(edit_rect.width());
             ui.put(edit_rect, field);
             if !tools.filter.is_empty() {
@@ -193,7 +193,7 @@ pub(in crate::ui) fn show(
                 ));
             }
             response.widget_info(|| {
-                egui::WidgetInfo::labeled(egui::WidgetType::ComboBox, true, chosen.as_ref())
+                egui::WidgetInfo::labeled(egui::Role::ComboBox, true, chosen.as_ref())
             });
             theme::focus_ring(ui, &response);
             // Pop-up menu aligns the currently selected item over the button.
@@ -201,10 +201,10 @@ pub(in crate::ui) fn show(
                 sort.left(),
                 (sort.top() - 6.0 - selected_idx as f32 * 28.0).max(8.0),
             );
-            egui::Popup::from_toggle_button_response(&response)
-                .at_position(popup_pos)
-                .frame(widgets::menu_frame(&palette))
-                .show(|ui| {
+            widgets::menu(ui.ctx()).show_beside(
+                &response,
+                menu_anchor(ui.ctx(), popup_pos),
+                |ui| {
                     for (index, label) in labels.iter().enumerate() {
                         let picked = selected_idx == index;
                         let check = picked.then_some(Icon::Check);
@@ -214,7 +214,8 @@ pub(in crate::ui) fn show(
                             ui.close();
                         }
                     }
-                });
+                },
+            );
 
             if matches!(page, Page::AllPlaylists) {
                 let filter_labels = [
@@ -301,10 +302,10 @@ pub(in crate::ui) fn show(
                         f_btn.left(),
                         (f_btn.top() - 6.0 - filter_idx as f32 * 28.0).max(8.0),
                     );
-                    egui::Popup::from_toggle_button_response(&f_resp)
-                        .at_position(f_popup_pos)
-                        .frame(widgets::menu_frame(&palette))
-                        .show(|ui| {
+                    widgets::menu(ui.ctx()).show_beside(
+                        &f_resp,
+                        menu_anchor(ui.ctx(), f_popup_pos),
+                        |ui| {
                             for (idx, flabel) in filter_labels.iter().enumerate() {
                                 let picked = filter_idx == idx;
                                 let check = picked.then_some(Icon::Check);
@@ -319,7 +320,8 @@ pub(in crate::ui) fn show(
                                     ui.close();
                                 }
                             }
-                        });
+                        },
+                    );
                 }
             }
         });
@@ -328,7 +330,7 @@ pub(in crate::ui) fn show(
         ui.add_space(8.0);
     }
 
-    let visit_id = Id::new("mcloud-library-visit");
+    let visit_id = Id::unique("mcloud-library-visit");
     let page_key = page.encode();
     let held_order = ui
         .data(|data| data.get_temp::<(String, Vec<String>)>(visit_id))
@@ -491,7 +493,7 @@ fn cover_card(app: &mut App, ui: &mut egui::Ui, entry: &Entry, cell: Rect, side:
     let palette = app.palette;
     let response = ui.interact(
         cell,
-        Id::new(("mcloud-library-card", &entry.uri)),
+        Id::unique(("mcloud-library-card", &entry.uri)),
         Sense::click_and_drag(),
     );
     // An album's card drags the album, onto a playlist in the sidebar.
@@ -509,7 +511,7 @@ fn cover_card(app: &mut App, ui: &mut egui::Ui, entry: &Entry, cell: Rect, side:
     if let Page::Artist(id) = &entry.page {
         widgets::prefetch_artist_on_hover(ui.ctx(), &response, id, &mut app.actions);
     }
-    response.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, &entry.name));
+    response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, &entry.name));
     let art = Rect::from_min_size(cell.min, Vec2::splat(side));
     let radius = if entry.round { side / 2.0 } else { 8.0 };
     ui.painter().rect_filled(
@@ -570,10 +572,18 @@ fn cover_card(app: &mut App, ui: &mut egui::Ui, entry: &Entry, cell: Rect, side:
     if response.clicked() {
         app.actions.push(Action::Open(entry.page.clone()));
     }
-    egui::Popup::context_menu(&response)
+    widgets::menu(&response.ctx)
         .id(ui.make_persistent_id(("mcloud-library-menu", &entry.uri)))
-        .frame(widgets::menu_frame(&palette))
-        .show(|ui| widgets::context_menu_items(ui, app, &entry.uri, &entry.name, None));
+        .show_context(&response, |ui| {
+            widgets::context_menu_items(ui, app, &entry.uri, &entry.name, None)
+        });
+}
+
+/// The anchor that opens a menu with its corner at `pos`, a menu keeping the
+/// look's offset under its anchor.
+fn menu_anchor(ctx: &egui::Context, pos: egui::Pos2) -> Rect {
+    let offset = fastframe_ui::tokens(ctx).shape.metrics.popover_offset;
+    Rect::from_min_size(pos - vec2(0.0, offset), egui::Vec2::ZERO)
 }
 
 #[cfg(test)]

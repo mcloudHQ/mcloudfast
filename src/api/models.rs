@@ -794,38 +794,6 @@ pub struct Queue {
     pub queue: Vec<PlayableItem>,
 }
 
-fn more_after<T>(page: Option<&Page<T>>) -> bool {
-    page.is_some_and(|page| page.next.is_some())
-}
-
-fn loaded_in<T>(page: Option<&Page<T>>) -> usize {
-    page.map_or(0, |page| page.items.len())
-}
-
-/// Appends a page, skipping what is already held: results shift between two
-/// requests. A page that adds nothing ends the kind, so asking stops.
-fn append_page<T>(held: &mut Option<Page<T>>, more: Option<Page<T>>, uri: impl Fn(&T) -> &str) {
-    let (Some(held), Some(more)) = (held.as_mut(), more) else {
-        if let Some(held) = held {
-            held.next = None;
-        }
-        return;
-    };
-    let before = held.items.len();
-    let mut seen: std::collections::HashSet<String> = held
-        .items
-        .iter()
-        .map(|item| uri(item).to_string())
-        .collect();
-    held.items.extend(
-        more.items
-            .into_iter()
-            .filter(|item| seen.insert(uri(item).to_string())),
-    );
-    held.next = more.next.filter(|_| held.items.len() > before);
-    held.total = held.total.max(more.total);
-}
-
 #[derive(Clone, Debug, Default, Deserialize, PartialEq)]
 pub struct SearchResults {
     #[serde(default)]
@@ -858,53 +826,6 @@ pub struct Audiobook {
 }
 
 impl SearchResults {
-    /// Whether Spotify has more of this kind than the page holds.
-    pub fn has_more(&self, kind: crate::model::SearchFilter) -> bool {
-        use crate::model::SearchFilter as Kind;
-        match kind {
-            Kind::All => false,
-            Kind::Songs => more_after(self.tracks.as_ref()),
-            Kind::Artists => more_after(self.artists.as_ref()),
-            Kind::Albums => more_after(self.albums.as_ref()),
-            Kind::Playlists => more_after(self.playlists.as_ref()),
-            Kind::Podcasts => more_after(self.shows.as_ref()),
-            Kind::Episodes => more_after(self.episodes.as_ref()),
-            Kind::Audiobooks => more_after(self.audiobooks.as_ref()),
-        }
-    }
-
-    /// How many of this kind the page holds, which is where the next asks from.
-    pub fn loaded(&self, kind: crate::model::SearchFilter) -> usize {
-        use crate::model::SearchFilter as Kind;
-        match kind {
-            Kind::All => 0,
-            Kind::Songs => loaded_in(self.tracks.as_ref()),
-            Kind::Artists => loaded_in(self.artists.as_ref()),
-            Kind::Albums => loaded_in(self.albums.as_ref()),
-            Kind::Playlists => loaded_in(self.playlists.as_ref()),
-            Kind::Podcasts => loaded_in(self.shows.as_ref()),
-            Kind::Episodes => loaded_in(self.episodes.as_ref()),
-            Kind::Audiobooks => loaded_in(self.audiobooks.as_ref()),
-        }
-    }
-
-    /// Adds the next page of a kind after what is held.
-    pub fn append(&mut self, kind: crate::model::SearchFilter, more: SearchResults) {
-        use crate::model::SearchFilter as Kind;
-        match kind {
-            Kind::All => {}
-            Kind::Songs => append_page(&mut self.tracks, more.tracks, |t| &t.uri),
-            Kind::Artists => append_page(&mut self.artists, more.artists, |a| &a.uri),
-            Kind::Albums => append_page(&mut self.albums, more.albums, |a| &a.uri),
-            Kind::Playlists => append_page(&mut self.playlists, more.playlists, |p| &p.uri),
-            Kind::Podcasts => append_page(&mut self.shows, more.shows, |s| &s.uri),
-            Kind::Episodes => append_page(&mut self.episodes, more.episodes, |e| &e.uri),
-            // Asked for apart from the rest, so the first page starts the kind.
-            Kind::Audiobooks if self.audiobooks.is_none() => self.audiobooks = more.audiobooks,
-            Kind::Audiobooks => append_page(&mut self.audiobooks, more.audiobooks, |a| &a.uri),
-        }
-    }
-
     pub fn is_empty(&self) -> bool {
         [
             self.tracks
@@ -927,6 +848,67 @@ impl SearchResults {
         .iter()
         .all(|empty| *empty)
     }
+
+    /// Where the next page of one kind of result starts, for a kind named
+    /// as the search request's `type` names it.
+    pub fn next_offset(&self, kind: &str) -> Option<u32> {
+        match kind {
+            "track" => self.tracks.as_ref()?.next_offset(),
+            "artist" => self.artists.as_ref()?.next_offset(),
+            "album" => self.albums.as_ref()?.next_offset(),
+            "playlist" => self.playlists.as_ref()?.next_offset(),
+            "show" => self.shows.as_ref()?.next_offset(),
+            "episode" => self.episodes.as_ref()?.next_offset(),
+            "audiobook" => self.audiobooks.as_ref()?.next_offset(),
+            _ => None,
+        }
+    }
+
+    /// Adds the next page of one kind of result. Spotify may repeat an item
+    /// across pages; it is shown once.
+    pub fn append(&mut self, kind: &str, more: SearchResults) {
+        match kind {
+            "track" => append_page(&mut self.tracks, more.tracks, |item| &item.uri),
+            "artist" => append_page(&mut self.artists, more.artists, |item| &item.uri),
+            "album" => append_page(&mut self.albums, more.albums, |item| &item.uri),
+            "playlist" => append_page(&mut self.playlists, more.playlists, |item| &item.uri),
+            "show" => append_page(&mut self.shows, more.shows, |item| &item.uri),
+            "episode" => append_page(&mut self.episodes, more.episodes, |item| &item.uri),
+            // Asked for apart from the rest, so the first page starts the kind.
+            "audiobook" if self.audiobooks.is_none() => self.audiobooks = more.audiobooks,
+            "audiobook" => append_page(&mut self.audiobooks, more.audiobooks, |item| &item.uri),
+            _ => {}
+        }
+    }
+}
+
+/// Joins a later page onto the results so far, which start at offset zero.
+/// The joined page's limit is everything consumed so far, null slots
+/// included, so `next_offset` continues after the later page.
+fn append_page<T>(page: &mut Option<Page<T>>, more: Option<Page<T>>, uri: impl Fn(&T) -> &str) {
+    let (Some(page), Some(more)) = (page.as_mut(), more) else {
+        return;
+    };
+    let consumed = more
+        .offset
+        .saturating_add(more.limit.max(more.items.len() as u32));
+    let seen: std::collections::HashSet<String> = page
+        .items
+        .iter()
+        .map(|item| uri(item).to_string())
+        .collect();
+    let before = page.items.len();
+    page.items.extend(
+        more.items
+            .into_iter()
+            .filter(|item| !seen.contains(uri(item))),
+    );
+    page.offset = 0;
+    page.limit = consumed;
+    page.total = more.total;
+    // A page that adds nothing new ends the list, so a run of withheld or
+    // repeated results cannot keep asking Spotify for page after page.
+    page.next = more.next.filter(|_| page.items.len() > before);
 }
 
 #[derive(Clone, Debug, Default, Deserialize, Serialize, PartialEq)]
@@ -1221,5 +1203,31 @@ mod tests {
         let playlists = results.playlists.unwrap();
         assert_eq!(playlists.items.len(), 1);
         assert_eq!(playlists.next_offset(), Some(2));
+    }
+
+    #[test]
+    fn a_search_page_that_adds_nothing_new_ends_the_list() {
+        let page = |uris: &[&str], offset: u32| SearchResults {
+            artists: Some(Page {
+                items: uris
+                    .iter()
+                    .map(|uri| Artist {
+                        uri: (*uri).into(),
+                        ..Artist::default()
+                    })
+                    .collect(),
+                limit: 2,
+                offset,
+                next: Some("next page".into()),
+                ..Page::default()
+            }),
+            ..SearchResults::default()
+        };
+        let mut results = page(&["a", "b"], 0);
+        results.append("artist", page(&["b", "c"], 2));
+        assert_eq!(results.next_offset("artist"), Some(4));
+        results.append("artist", page(&["a", "c"], 4));
+        assert_eq!(results.artists.as_ref().unwrap().items.len(), 3);
+        assert_eq!(results.next_offset("artist"), None);
     }
 }

@@ -1,6 +1,6 @@
 # mcloud'dan mcloudfast'a görevler
 
-Son güncelleme: 6 Kasım 2026. Kaynak: mcloud `main` (`c520d2b`), Spotifast tabanı `v0.17.1`.
+Son güncelleme: 24 Aralık 2026. Kaynak: mcloud `main` (`c520d2b`), Spotifast tabanı `v0.18.0`.
 
 Bu dosya her mcloud özelliğinin mcloudfast'teki gerçek durumunu tutar. Eski
 sürümde 42 maddenin hepsi "Tamamlandı" yazıyordu, oysa bazıları eksikti. O

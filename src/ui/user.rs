@@ -122,14 +122,10 @@ fn loaded(app: &mut App, ui: &mut egui::Ui, id: &str, page: &UserPage) {
                         .push(Action::Open(Page::Playlist(playlist.id.clone())));
                 }
                 widgets::card_context_menu(
-                    ui,
                     &card,
                     ui.make_persistent_id(("user-playlist-menu", &playlist.uri)),
-                    &palette,
-                )
-                .show(|ui| {
-                    widgets::context_menu_items(ui, app, &playlist.uri, &playlist.name, None)
-                });
+                    |ui| widgets::context_menu_items(ui, app, &playlist.uri, &playlist.name, None),
+                );
             }
         });
     }
@@ -161,12 +157,10 @@ fn loaded(app: &mut App, ui: &mut egui::Ui, id: &str, page: &UserPage) {
                         .push(Action::Open(Page::Artist(artist.id.clone())));
                 }
                 widgets::card_context_menu(
-                    ui,
                     &card,
                     ui.make_persistent_id(("user-artist-menu", &artist.uri)),
-                    &palette,
-                )
-                .show(|ui| widgets::context_menu_items(ui, app, &artist.uri, &artist.name, None));
+                    |ui| widgets::context_menu_items(ui, app, &artist.uri, &artist.name, None),
+                );
             }
         });
     }

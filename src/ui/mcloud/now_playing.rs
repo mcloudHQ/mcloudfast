@@ -81,7 +81,7 @@ pub(in crate::ui) fn card(app: &mut App, ui: &mut egui::Ui, content: Rect) {
     let reveal = if crate::motion::reduced(&ctx) {
         f32::from(u8::from(shown))
     } else {
-        ctx.animate_bool_with_time(Id::new("mcloud-now-playing-reveal"), shown, 0.24)
+        ctx.animate_bool_with_time(Id::unique("mcloud-now-playing-reveal"), shown, 0.24)
     };
     if reveal <= 0.0 {
         return;
@@ -99,7 +99,7 @@ pub(in crate::ui) fn card(app: &mut App, ui: &mut egui::Ui, content: Rect) {
     if rect.height() < MIN_ART + META {
         return;
     }
-    egui::Area::new(Id::new("mcloud-now-playing"))
+    egui::Area::new(Id::unique("mcloud-now-playing"))
         .order(egui::Order::Middle)
         .fixed_pos(rect.min)
         .constrain(false)
@@ -173,11 +173,10 @@ fn body(app: &mut App, ui: &mut egui::Ui, rect: Rect, radius: f32) {
         );
         let label = gettext(app.locale, "Full screen lyrics");
         let response = ui
-            .interact(art, Id::new("mcloud-np-art"), Sense::click())
+            .interact(art, Id::unique("mcloud-np-art"), Sense::click())
             .on_hover_text(label.as_ref());
-        response.widget_info(|| {
-            egui::WidgetInfo::labeled(egui::WidgetType::Button, true, label.as_ref())
-        });
+        response
+            .widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, label.as_ref()));
         theme::focus_ring(ui, &response);
         if response.clicked() {
             app.actions.push(Action::SetLyricsFullscreen(true));
@@ -300,7 +299,7 @@ fn meta_row(app: &mut App, ui: &mut egui::Ui, meta: Rect, now: &crate::app::NowP
         moving,
     );
     let title_response = ui
-        .interact(title_rect, Id::new("mcloud-np-title"), Sense::click())
+        .interact(title_rect, Id::unique("mcloud-np-title"), Sense::click())
         .on_hover_cursor(egui::CursorIcon::PointingHand);
     if title_response.clicked() {
         if let Some(id) = &now.album_id {
@@ -310,7 +309,7 @@ fn meta_row(app: &mut App, ui: &mut egui::Ui, meta: Rect, now: &crate::app::NowP
         }
     }
     let artist_response = ui
-        .interact(artist_rect, Id::new("mcloud-np-artist"), Sense::click())
+        .interact(artist_rect, Id::unique("mcloud-np-artist"), Sense::click())
         .on_hover_cursor(egui::CursorIcon::PointingHand);
     if artist_response.clicked()
         && let Some(id) = now.artists.iter().find_map(|artist| artist.id.clone())
@@ -334,10 +333,9 @@ fn meta_row(app: &mut App, ui: &mut egui::Ui, meta: Rect, now: &crate::app::NowP
                 "Save to Liked Songs"
             },
         );
-        let response = ui.interact(star, Id::new("mcloud-np-star"), Sense::click());
-        response.widget_info(|| {
-            egui::WidgetInfo::labeled(egui::WidgetType::Button, true, label.as_ref())
-        });
+        let response = ui.interact(star, Id::unique("mcloud-np-star"), Sense::click());
+        response
+            .widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, label.as_ref()));
         ui.painter().circle_filled(star.center(), CHIP / 2.0, chip);
         let (icon, color) = if saved {
             (Icon::McloudStarFilled, palette.accent)
@@ -352,18 +350,18 @@ fn meta_row(app: &mut App, ui: &mut egui::Ui, meta: Rect, now: &crate::app::NowP
     }
     if let Some(item) = app.now_playing_item() {
         let label = gettext(locale, "More options");
-        let response = ui.interact(more, Id::new("mcloud-np-more"), Sense::click());
-        response.widget_info(|| {
-            egui::WidgetInfo::labeled(egui::WidgetType::Button, true, label.as_ref())
-        });
+        let response = ui.interact(more, Id::unique("mcloud-np-more"), Sense::click());
+        response
+            .widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, label.as_ref()));
         ui.painter().circle_filled(more.center(), CHIP / 2.0, chip);
         theme::paint_icon(ui, Icon::McloudMore, more, 17.0, palette.text);
         theme::focus_ring(ui, &response);
         let context = app.editable_context_playlist();
-        egui::Popup::menu(&response)
-            .frame(widgets::menu_frame(&palette))
-            .align(egui::RectAlign::TOP_END)
-            .show(|ui| widgets::item_menu(ui, app, &item, context.as_ref(), None));
+        widgets::menu(&response.ctx)
+            .placement(fastframe_ui::PopoverPlacement::TopEnd)
+            .show(&response, |ui| {
+                widgets::item_menu(ui, app, &item, context.as_ref(), None)
+            });
     }
 }
 
@@ -376,10 +374,9 @@ fn actions(app: &mut App, ui: &mut egui::Ui, rect: Rect) {
     let full = Rect::from_center_size(pos2(rect.center().x, y), Vec2::splat(32.0));
     let label = gettext(locale, "Full screen lyrics");
     let response = ui
-        .interact(full, Id::new("mcloud-np-full"), Sense::click())
+        .interact(full, Id::unique("mcloud-np-full"), Sense::click())
         .on_hover_text(label.as_ref());
-    response
-        .widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, label.as_ref()));
+    response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, label.as_ref()));
     let color = if response.hovered() {
         palette.text
     } else {
@@ -418,10 +415,9 @@ fn close_button(app: &mut App, ui: &mut egui::Ui, rect: Rect) {
     let close = Rect::from_min_size(rect.min + vec2(12.0, 10.0), Vec2::splat(24.0));
     let label = gettext(app.locale, "Close");
     let response = ui
-        .interact(close, Id::new("mcloud-np-close"), Sense::click())
+        .interact(close, Id::unique("mcloud-np-close"), Sense::click())
         .on_hover_text(label.as_ref());
-    response
-        .widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, label.as_ref()));
+    response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, label.as_ref()));
     ui.painter()
         .circle_filled(close.center(), 12.0, palette.text.gamma_multiply(0.18));
     let color = if response.hovered() {

@@ -616,6 +616,10 @@ pub struct Library {
     /// The list shown is whole: every page of one load, or a restored
     /// cache. Only a whole list is saved for the next start.
     pub playlists_whole: bool,
+    /// The latest load was asked for with the playback session up. Before
+    /// it, a personal app answers alone and leaves out Spotify's own
+    /// playlists, so the list is read again once the session comes (#1500).
+    pub playlists_over_session: bool,
     pub liked: PagedList<SavedTrack>,
     pub albums: PagedList<SavedAlbum>,
     pub artists: CursorList<Artist>,
@@ -829,19 +833,6 @@ pub enum SearchFilter {
 }
 
 impl SearchFilter {
-    /// The name the Web API's search knows this kind by.
-    pub fn search_type(self) -> &'static str {
-        match self {
-            Self::All | Self::Songs => "track",
-            Self::Artists => "artist",
-            Self::Albums => "album",
-            Self::Playlists => "playlist",
-            Self::Podcasts => "show",
-            Self::Episodes => "episode",
-            Self::Audiobooks => "audiobook",
-        }
-    }
-
     /// The name a page of this kind goes by in a saved page or a link.
     pub fn slug(self) -> &'static str {
         match self {
@@ -879,6 +870,21 @@ impl SearchFilter {
             Self::Audiobooks => gettext(locale, "Audiobooks"),
         }
     }
+
+    /// The kind of result the filter shows, as the search request's `type`
+    /// names it. All shows a few of each, and loads no more.
+    pub fn kind(self) -> Option<&'static str> {
+        match self {
+            Self::All => None,
+            Self::Songs => Some("track"),
+            Self::Artists => Some("artist"),
+            Self::Albums => Some("album"),
+            Self::Playlists => Some("playlist"),
+            Self::Podcasts => Some("show"),
+            Self::Episodes => Some("episode"),
+            Self::Audiobooks => Some("audiobook"),
+        }
+    }
 }
 
 #[derive(Default)]
@@ -894,13 +900,10 @@ pub struct SearchState {
     pub playlists: Option<(u64, crate::api::models::Page<Playlist>)>,
     pub catalogue_pending: bool,
     pub playlists_pending: bool,
+    /// The kind and offset of a further page of results being loaded.
+    pub more: Option<(&'static str, u32)>,
     pub error: Option<String>,
     pub filter: SearchFilter,
-    /// The next page of a kind is on its way.
-    pub more_pending: bool,
-    /// The next page of a kind failed: the query's other results stay, and
-    /// nothing asks again until the next query.
-    pub more_failed: bool,
     /// The first page of audiobooks, asked for apart, is still on its way.
     pub audiobooks_first: bool,
     pub typed_at: Option<Instant>,
@@ -931,6 +934,10 @@ pub struct PlaylistPage {
     pub tail_checked: bool,
     /// Whether this generation's disk cache read has finished.
     pub cache_checked: bool,
+    /// The generation whose disk cache read was asked for. Pages are made
+    /// sure of on every frame, so one read per generation keeps a page whose
+    /// songs never arrive from reading the disk, and logging, each frame.
+    pub cache_requested: Option<u64>,
     /// The Spotify offset through which this snapshot is saved on disk.
     pub cache_saved_through: Option<u32>,
     pub cache_saved_total: Option<u32>,
@@ -1343,6 +1350,14 @@ pub enum Action {
         playlist_name: String,
         items: Vec<PlayableItem>,
         position: Option<u32>,
+    },
+    /// Done in the heart's checklist, for all its playlists at once: `item`
+    /// goes into each of `add` (id and name) and out of each of `remove`.
+    /// Playlists that may hold it already ask in turn, one after another.
+    UpdatePlaylists {
+        item: Box<PlayableItem>,
+        add: Vec<(String, String)>,
+        remove: Vec<String>,
     },
     RemoveFromPlaylist {
         playlist_id: String,

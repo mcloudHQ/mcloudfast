@@ -78,12 +78,12 @@ pub fn tone(dark: egui::Color32, light: egui::Color32) -> egui::Color32 {
 
 /// The language of this frame, for widgets that have no `App` to ask.
 pub fn locale(ctx: &egui::Context) -> crate::i18n::Locale {
-    ctx.data(|data| data.get_temp(egui::Id::new("mcloud-locale")))
+    ctx.data(|data| data.get_temp(egui::Id::unique("mcloud-locale")))
         .unwrap_or_default()
 }
 
 pub(super) fn set_locale(ctx: &egui::Context, locale: crate::i18n::Locale) {
-    ctx.data_mut(|data| data.insert_temp(egui::Id::new("mcloud-locale"), locale));
+    ctx.data_mut(|data| data.insert_temp(egui::Id::unique("mcloud-locale"), locale));
 }
 
 pub(super) fn set_active(ctx: &egui::Context, active: bool) {
@@ -100,11 +100,11 @@ pub(super) fn set_glass_effect(ctx: &egui::Context, effect: crate::settings::Gla
 }
 
 fn active_id() -> egui::Id {
-    egui::Id::new("mcloud-active")
+    egui::Id::unique("mcloud-active")
 }
 
 fn glass_effect_id() -> egui::Id {
-    egui::Id::new("mcloud-glass-effect")
+    egui::Id::unique("mcloud-glass-effect")
 }
 
 /// mcloud's page padding (user.css `--am-pad`): 2.6% of the window's width,

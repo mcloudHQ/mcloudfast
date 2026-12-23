@@ -203,7 +203,7 @@ impl Quality {
 /// Whether the desktop asks for reduced transparency, checked at most once a
 /// second so drawing glass never queries the OS on every frame.
 fn reduced_transparency(ctx: &egui::Context) -> bool {
-    let id = Id::new("mcloud-reduced-transparency");
+    let id = Id::unique("mcloud-reduced-transparency");
     let now = Instant::now();
     if let Some((checked, reduced)) = ctx.data(|data| data.get_temp::<(Instant, bool)>(id))
         && now.saturating_duration_since(checked) < TRANSPARENCY_RECHECK
@@ -266,17 +266,22 @@ pub fn paint_surface(ui: &egui::Ui, rect: Rect, effect: GlassEffect, over_lyrics
     let Some(quality) = Quality::for_surface(effect, over_lyrics) else {
         return false;
     };
-    paint_with_quality(ui, rect, quality)
+    paint_with_quality(ui.painter(), rect, quality)
 }
 
 /// Paints macOS 27 NSMenu Liquid Glass inside the rounded rectangle `rect`
 /// (6.8pt blur, 18pt rim bend with ~29pt shift at 3pt inward, and white -> 146
 /// tone compression). Returns `false` when Eco or Reduced Transparency is active.
 pub fn paint_menu(ui: &egui::Ui, rect: Rect, effect: GlassEffect) -> bool {
+    paint_menu_with(ui.painter(), rect, effect)
+}
+
+/// [`paint_menu`] with a painter of its own clip.
+pub fn paint_menu_with(painter: &egui::Painter, rect: Rect, effect: GlassEffect) -> bool {
     let Some(quality) = Quality::for_menu(effect) else {
         return false;
     };
-    paint_with_quality(ui, rect, quality)
+    paint_with_quality(painter, rect, quality)
 }
 
 /// Paints the blurred rectangle behind the toolbar over a scrolled page,
@@ -285,15 +290,15 @@ pub fn paint_bar(ui: &egui::Ui, rect: Rect, effect: GlassEffect, opacity: f32) -
     let Some(quality) = Quality::for_bar(effect, opacity) else {
         return false;
     };
-    paint_with_quality(ui, rect, quality)
+    paint_with_quality(ui.painter(), rect, quality)
 }
 
-fn paint_with_quality(ui: &egui::Ui, rect: Rect, quality: Quality) -> bool {
-    if reduced_transparency(ui.ctx()) {
+fn paint_with_quality(painter: &egui::Painter, rect: Rect, quality: Quality) -> bool {
+    if reduced_transparency(painter.ctx()) {
         return false;
     }
-    let renderer = ui.ctx().data_mut(|data| {
-        data.get_temp_mut_or_insert_with(Id::new("mcloud-glass"), || {
+    let renderer = painter.ctx().data_mut(|data| {
+        data.get_temp_mut_or_insert_with(Id::unique("mcloud-glass"), || {
             Arc::new(Mutex::new(Renderer::Pending))
         })
         .clone()
@@ -321,7 +326,7 @@ fn paint_with_quality(ui: &egui::Ui, rect: Rect, quality: Quality) -> bool {
             resources.draw(painter, &info, quality);
         }
     });
-    ui.painter().add(egui::PaintCallback {
+    painter.add(egui::PaintCallback {
         rect,
         callback: Arc::new(callback),
     });

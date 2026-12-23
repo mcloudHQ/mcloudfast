@@ -1,6 +1,6 @@
 # mcloudfast: devir notu
 
-Son güncelleme: 6 Kasım 2026
+Son güncelleme: 24 Aralık 2026
 
 ## Proje ne
 
@@ -16,7 +16,7 @@ Açmak için: **Ayarlar → Appearance → Interface style → mcloud**.
 
 - `origin`: github.com/f0rknturkoglu/mcloudfast, artık github.com/mcloudHQ/mcloudfast
   adresine yönleniyor. Çalışma branch'i `main`.
-- `upstream`: crmne/spotifast. Taban şu an **v0.17.1**. Geçmiş tek bir başlangıç
+- `upstream`: crmne/spotifast. Taban şu an **v0.18.0**. Geçmiş tek bir başlangıç
   commit'ine sıkıştırıldığı için güncelleme `git merge` ile değil, yama olarak
   gelir (bkz. "Upstream güncellemesi").
 - Yerelde `backup/full-history` ve `backup/upstream-main` yedek branch'leri var.
@@ -33,7 +33,18 @@ Açmak için: **Ayarlar → Appearance → Interface style → mcloud**.
    gelmeyebilir, onları elle aktar.
 5. `#~` ile başlayan eski kayıtları temizle, script'i yeniden çalıştır.
 
-Son taban: 0.15.0 (`796393c`) → 0.17.1. Bir sonraki yamanın eski tabanı `v0.17.1`.
+Son taban: 0.17.1 → 0.18.0. Bir sonraki yamanın eski tabanı `v0.18.0`.
+
+0.18.0 ile Spotifast'in menüleri ve şarkı tablosu fastframe-ui bileşenlerine
+geçti. mcloud'un karşılıkları:
+
+- **Menüler:** `widgets::menu(ctx)` ile açılır, `egui::Popup` + `menu_frame` ile
+  değil. Görünüm `widgets::McloudMenuStyle`; `look::mcloud_look` onu bütün
+  menülere verir. Kart ve satırların "…" butonu için `widgets::context_popup`.
+- **Tablo:** `collection.rs` içinde `SongRows` + `SongTableStyle`. Başlıkları
+  `paint_heading` çizer, araç çubuğunun altında kalan başlık
+  `mcloud_stuck_header`.
+- **Hücreler:** satırın parçaları `widgets.rs` içindeki `*_cell` fonksiyonları.
 
 ## Kod nerede
 
@@ -133,7 +144,7 @@ Sağ panel ve tam ekran aynı yolu kullanıyor (`ui/lyrics.rs` → `mcloud::lyri
     kopya alpha 0.06; söylenmiş kelimede 0.28 iz; satırın son kelimesi ×1.5.
     Bloom sadece ışığın ulaştığı kelimelerle sınırlı.
   - pasif satırlar 0.95 ölçekte, söylenen satır yerine büyüyor
-    (`lit_line_scale`); sarma genişliği ölçekle bölünüyor, satır yeniden
+    (`words_drawn_from`); harfler yalnız iki boyutta çiziliyor, arası ölçekleniyor, satır yeniden
     sarılmıyor (test: `mcloud_lines_grow_into_place_without_rewrapping`).
   - tek şeritte süpürme: `EDGE = 0.55 em`, 16 şerit; ışık kelime
     boşluklarını kesintisiz geçiyor.

@@ -306,7 +306,7 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
         .mcloud_sidebar_width
         .unwrap_or_else(|| default_width(ui.ctx().content_rect().width()));
     let fit = super::super::yielding_panel(
-        ui.ctx(),
+        ui,
         "sidebar",
         super::super::SIDEBAR_MIN_WIDTH..=600.0,
         chosen,
@@ -340,8 +340,8 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
                 Stroke::new(1.0, crate::ui::mcloud::ink(10)),
             );
             let list = area.with_max_y(area.bottom() - ACCOUNT_HEIGHT);
-            let scroll_anim_id = egui::Id::new("mcloud-sidebar-collapse-anim");
-            let expanded_id = egui::Id::new("mcloud-playlists-expanded");
+            let scroll_anim_id = egui::Id::unique("mcloud-sidebar-collapse-anim");
+            let expanded_id = egui::Id::unique("mcloud-playlists-expanded");
             let anim = ui
                 .ctx()
                 .data(|d| d.get_temp::<CollapseScrollAnim>(scroll_anim_id));
@@ -376,12 +376,12 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
                     scroll.show(ui, |ui| contents(app, ui, &mut sticky_heading_y))
                 })
                 .inner;
-            let scroll_y = scroll_out.state.offset.y;
+            let scroll_y = scroll_out.state.clamped_offset().y;
             let viewport_h = scroll_out.inner_rect.height();
             let content_h = scroll_out.content_size.y;
             ui.ctx().data_mut(|d| {
                 d.insert_temp(
-                    egui::Id::new("mcloud-sidebar-scroll-metrics"),
+                    egui::Id::unique("mcloud-sidebar-scroll-metrics"),
                     (scroll_y, viewport_h),
                 );
             });
@@ -457,15 +457,16 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
     });
     if reset && app.settings.mcloud_sidebar_width.is_some() {
         app.settings.mcloud_sidebar_width = None;
+        let panel = ui.make_persistent_id("sidebar");
         ui.ctx().data_mut(|data| {
-            data.remove::<egui::containers::panel::PanelState>(egui::Id::new("sidebar"));
+            data.remove::<egui::containers::panel::PanelState>(panel);
         });
         app.actions.push(Action::SettingsChanged);
         return;
     }
     // Only a drag sets a width of its own: the default follows the window.
     let width = response.response.rect.width();
-    if (width - chosen).abs() > 1.0 && super::super::panel_dragged(ui.ctx(), "sidebar") {
+    if (width - chosen).abs() > 1.0 && super::super::panel_dragged(ui, "sidebar") {
         app.settings.mcloud_sidebar_width = Some(width);
         app.actions.push(Action::SettingsChanged);
     }
@@ -544,8 +545,8 @@ fn contents(app: &mut App, ui: &mut egui::Ui, sticky_heading_y: &mut Option<f32>
 }
 
 fn trigger_show_less(ctx: &egui::Context, scroll_y: f32, viewport_h: f32) {
-    let expanded_id = egui::Id::new("mcloud-playlists-expanded");
-    let scroll_anim_id = egui::Id::new("mcloud-sidebar-collapse-anim");
+    let expanded_id = egui::Id::unique("mcloud-playlists-expanded");
+    let scroll_anim_id = egui::Id::unique("mcloud-sidebar-collapse-anim");
     let target_y = 0.0_f32;
     let reduce_motion = crate::motion::reduced(ctx);
     if !reduce_motion && scroll_y > target_y + 16.0 && viewport_h > 0.0 {
@@ -575,7 +576,7 @@ fn trigger_show_less(ctx: &egui::Context, scroll_y: f32, viewport_h: f32) {
 }
 
 fn start_inline_playlist_creation(ctx: &egui::Context, locale: crate::i18n::Locale) {
-    let inline_id = egui::Id::new("mcloud-inline-create-playlist");
+    let inline_id = egui::Id::unique("mcloud-inline-create-playlist");
     let default_name = gettext(locale, "New Playlist").into_owned();
     ctx.data_mut(|d| {
         d.insert_temp(inline_id, default_name);
@@ -587,7 +588,7 @@ fn start_inline_playlist_creation(ctx: &egui::Context, locale: crate::i18n::Loca
 /// as Spotify's own sidebar sorted by Recents; "Show All" lists the rest.
 fn playlists(app: &mut App, ui: &mut egui::Ui, page: &Page, sticky_heading_y: &mut Option<f32>) {
     let locale = app.locale;
-    let expanded_id = egui::Id::new("mcloud-playlists-expanded");
+    let expanded_id = egui::Id::unique("mcloud-playlists-expanded");
     let mut expanded = ui
         .data(|data| data.get_temp::<bool>(expanded_id))
         .unwrap_or(false);
@@ -611,14 +612,12 @@ fn playlists(app: &mut App, ui: &mut egui::Ui, page: &Page, sticky_heading_y: &m
     );
     // Music's Playlists heading opens its New Playlist menu on a right-click;
     // mcloud adds which lists it shows.
-    egui::Popup::context_menu(&heading_response)
+    crate::ui::widgets::menu(&heading_response.ctx)
         .id(ui.make_persistent_id("mcloud-side-heading-menu"))
-        .frame(crate::ui::widgets::menu_frame(&app.palette))
-        .show(|ui| {
-            ui.set_min_width(200.0);
+        .show_context(&heading_response, |ui| {
             let palette = app.palette;
             if crate::ui::widgets::menu_item(ui, &palette, None, &gettext(locale, "New playlist")) {
-                start_inline_playlist_creation(ui.ctx(), locale);
+                start_inline_playlist_creation(ui.ui().ctx(), locale);
             }
             crate::ui::widgets::menu_separator(ui, &palette);
             for (lists, label) in [
@@ -640,7 +639,7 @@ fn playlists(app: &mut App, ui: &mut egui::Ui, page: &Page, sticky_heading_y: &m
     if less {
         let (scroll_y, viewport_h) = ui
             .ctx()
-            .data(|d| d.get_temp::<(f32, f32)>(egui::Id::new("mcloud-sidebar-scroll-metrics")))
+            .data(|d| d.get_temp::<(f32, f32)>(egui::Id::unique("mcloud-sidebar-scroll-metrics")))
             .unwrap_or((0.0, 0.0));
         trigger_show_less(ui.ctx(), scroll_y, viewport_h);
         expanded = ui
@@ -665,7 +664,7 @@ fn playlists(app: &mut App, ui: &mut egui::Ui, page: &Page, sticky_heading_y: &m
     }
 
     // Item #23: Inline playlist creation row at the top of the playlists list.
-    let inline_id = egui::Id::new("mcloud-inline-create-playlist");
+    let inline_id = egui::Id::unique("mcloud-inline-create-playlist");
     let inline_draft = ui.data(|d| d.get_temp::<String>(inline_id));
     if let Some(mut draft) = inline_draft {
         let (rect, _) =
@@ -751,8 +750,8 @@ fn playlists(app: &mut App, ui: &mut egui::Ui, page: &Page, sticky_heading_y: &m
     // Item #22: Recents polling schedule (0.1s, 0.4s, 1.5s, 5s, 15s) on playing context
     // change, and deferring background reorders while pointer/focus is inside the list.
     let playing = app.playing_context_uri();
-    let sync_id = egui::Id::new("mcloud-sidebar-recents-sync");
-    let list_active_id = egui::Id::new("mcloud-sidebar-list-active");
+    let sync_id = egui::Id::unique("mcloud-sidebar-recents-sync");
+    let list_active_id = egui::Id::unique("mcloud-sidebar-list-active");
     let list_active = ui
         .data(|d| d.get_temp::<bool>(list_active_id))
         .unwrap_or(false);
@@ -813,7 +812,7 @@ fn playlists(app: &mut App, ui: &mut egui::Ui, page: &Page, sticky_heading_y: &m
             .collect()
     };
 
-    let focus_new_id = egui::Id::new("mcloud-playlists-focus-first-new");
+    let focus_new_id = egui::Id::unique("mcloud-playlists-focus-first-new");
     let focus_first_new = ui
         .data(|d| d.get_temp::<bool>(focus_new_id))
         .unwrap_or(false);
@@ -833,7 +832,7 @@ fn playlists(app: &mut App, ui: &mut egui::Ui, page: &Page, sticky_heading_y: &m
             SideRow::Playlist { index, .. } => all[*index].uri.as_str(),
             SideRow::Folder { id, .. } => id.as_str(),
         };
-        let slot_id = egui::Id::new(("mcloud-sidebar-slot", key));
+        let slot_id = egui::Id::unique(("mcloud-sidebar-slot", key));
         let prev_slot = ui.data(|d| d.get_temp::<f32>(slot_id));
         ui.data_mut(|d| d.insert_temp(slot_id, slot as f32));
         let target_y = slot as f32 * ROW_HEIGHT;
@@ -948,11 +947,9 @@ fn playlists(app: &mut App, ui: &mut egui::Ui, page: &Page, sticky_heading_y: &m
                     toggle = Some(id.clone());
                 }
                 // A folder only opens and takes a new playlist, as mcloud's.
-                egui::Popup::context_menu(&response)
+                crate::ui::widgets::menu(&response.ctx)
                     .id(ui.make_persistent_id(("mcloud-side-folder-menu", id.as_str())))
-                    .frame(crate::ui::widgets::menu_frame(&app.palette))
-                    .show(|ui| {
-                        ui.set_min_width(200.0);
+                    .show_context(&response, |ui| {
                         let palette = app.palette;
                         if !*folder_open
                             && crate::ui::widgets::menu_item(
@@ -970,7 +967,7 @@ fn playlists(app: &mut App, ui: &mut egui::Ui, page: &Page, sticky_heading_y: &m
                             Some(Icon::Plus),
                             &gettext(locale, "New playlist"),
                         ) {
-                            start_inline_playlist_creation(ui.ctx(), locale);
+                            start_inline_playlist_creation(ui.ui().ctx(), locale);
                         }
                     });
                 response
@@ -984,10 +981,9 @@ fn playlists(app: &mut App, ui: &mut egui::Ui, page: &Page, sticky_heading_y: &m
         }
     }
     for (response, id, uri, name, owned) in row_menus {
-        egui::Popup::context_menu(&response)
+        crate::ui::widgets::menu(&response.ctx)
             .id(ui.make_persistent_id(("mcloud-side-menu", &id)))
-            .frame(crate::ui::widgets::menu_frame(&app.palette))
-            .show(|ui| {
+            .show_context(&response, |ui| {
                 crate::ui::widgets::context_menu_items(ui, app, &uri, &name, owned.as_ref());
                 crate::ui::sidebar::pin_menu(app, ui, &uri);
             });
@@ -1126,8 +1122,12 @@ fn paint_heading_in_rect(
         pos2(rect.right() - 5.0 - 11.0, rect.center().y + 1.0),
         Vec2::splat(22.0),
     );
-    let plus_response = ui.interact(plus, ui.id().with((id_salt, "add", label)), Sense::click());
-    plus_response.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, add));
+    let plus_response = ui.interact(
+        plus,
+        ui.scope_id().with((id_salt, "add", label)),
+        Sense::click(),
+    );
+    plus_response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, add));
     if plus_response.hovered() {
         ui.painter()
             .rect_filled(plus, CornerRadius::same(6), crate::ui::mcloud::ink(20));
@@ -1155,8 +1155,12 @@ fn paint_heading_in_rect(
             ),
             vec2(galley.size().x + 16.0, 20.0),
         );
-        let response = ui.interact(pill, ui.id().with((id_salt, "less", label)), Sense::click());
-        response.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, less));
+        let response = ui.interact(
+            pill,
+            ui.scope_id().with((id_salt, "less", label)),
+            Sense::click(),
+        );
+        response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, less));
         let (fill, color) = if response.hovered() {
             (crate::ui::mcloud::ink(31), text_colour())
         } else {
@@ -1307,7 +1311,7 @@ fn row_shifted(
         }
     }
     response.widget_info(|| {
-        egui::WidgetInfo::selected(egui::WidgetType::Button, ui.is_enabled(), active, label)
+        egui::WidgetInfo::selected(egui::Role::Button, ui.is_enabled(), active, label)
     });
     theme::focus_ring(ui, &response);
     response
@@ -1343,7 +1347,7 @@ fn account_row(app: &mut App, ui: &mut egui::Ui) {
     let news = friends.translate(vec2(-32.0, 0.0));
     let chip = Rect::from_min_max(line.min, pos2(news.left() - 2.0, line.bottom()));
 
-    let response = ui.interact(chip, ui.id().with("mcloud-account"), Sense::click());
+    let response = ui.interact(chip, ui.scope_id().with("mcloud-account"), Sense::click());
     if response.hovered() {
         ui.painter()
             .rect_filled(chip, CornerRadius::same(8), crate::ui::mcloud::ink(13));
@@ -1400,19 +1404,16 @@ fn account_row(app: &mut App, ui: &mut egui::Ui) {
     if response.clicked() {
         app.actions.push(Action::Open(Page::Settings));
     }
-    response.widget_info(|| {
-        egui::WidgetInfo::labeled(egui::WidgetType::Button, ui.is_enabled(), &name)
-    });
+    response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, ui.is_enabled(), &name));
     theme::focus_ring(ui, &response);
 
     // What's New: Spotify's feed of releases from the artists followed.
     let label = gettext(locale, "What's New");
-    let response = ui.interact(news, ui.id().with("mcloud-whats-new"), Sense::click());
+    let response = ui.interact(news, ui.scope_id().with("mcloud-whats-new"), Sense::click());
     let here = *app.page() == Page::NewReleases;
     let response = response.on_hover_text(label.as_ref());
-    response.widget_info(|| {
-        egui::WidgetInfo::selected(egui::WidgetType::Button, true, here, label.as_ref())
-    });
+    response
+        .widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, true, here, label.as_ref()));
     if response.hovered() {
         ui.painter()
             .rect_filled(news, CornerRadius::same(8), crate::ui::mcloud::ink(13));
@@ -1434,13 +1435,17 @@ fn account_row(app: &mut App, ui: &mut egui::Ui) {
     }
 
     let label = gettext(locale, "Listening activity");
-    let response = ui.interact(friends, ui.id().with("mcloud-friends"), Sense::click());
+    let response = ui.interact(
+        friends,
+        ui.scope_id().with("mcloud-friends"),
+        Sense::click(),
+    );
     let is_down = response.is_pointer_button_down_on();
     let clicked = response.clicked();
     let active = (app.show_friends_panel ^ clicked) || is_down;
     let response = response.on_hover_text(label.as_ref());
     response.widget_info(|| {
-        egui::WidgetInfo::selected(egui::WidgetType::Button, true, active, label.as_ref())
+        egui::WidgetInfo::selected(egui::Role::Button, true, active, label.as_ref())
     });
     let color = if active {
         accent()

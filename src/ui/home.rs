@@ -117,7 +117,7 @@ fn quick_access_tiles(app: &App) -> Vec<Tile> {
     let collection = app
         .user
         .as_ref()
-        .map(|user| format!("spotify:user:{}:collection", user.id));
+        .map(|user| crate::link::liked_songs_uri(&user.id));
     let liked_tile = || Tile {
         image: None,
         name: gettext(app.locale, "Liked Songs").into_owned(),
@@ -253,21 +253,15 @@ fn play_tile(app: &mut App, uri: &str, song: bool) {
 
 /// A shortcut's right-click menu. The liked songs' has none.
 fn tile_menu(app: &mut App, tile: &Tile, response: &egui::Response, id: egui::Id, more: bool) {
-    let palette = app.palette;
     let (false, Some(uri)) = (tile.liked, &tile.uri) else {
         return;
     };
-    widgets::context_popup(response, more)
-        .id(id)
-        .frame(widgets::menu_frame(&palette))
-        .show(|ui| match &tile.song {
-            Some(track) => {
-                widgets::item_menu(ui, app, &PlayableItem::Track(track.clone()), None, None);
-            }
-            None => {
-                widgets::context_menu_items(ui, app, uri, &tile.name, tile.owned_playlist.as_ref())
-            }
-        });
+    widgets::context_popup(response, more, id, |ui| match &tile.song {
+        Some(track) => {
+            widgets::item_menu(ui, app, &PlayableItem::Track(track.clone()), None, None);
+        }
+        None => widgets::context_menu_items(ui, app, uri, &tile.name, tile.owned_playlist.as_ref()),
+    });
 }
 
 fn quick_access(app: &mut App, ui: &mut egui::Ui) -> bool {
@@ -417,10 +411,9 @@ fn mcloud_shortcuts(app: &mut App, ui: &mut egui::Ui, tiles: &[Tile]) {
             block.min + vec2((column_width + GAP) * column as f32, ROW * row as f32),
             vec2(column_width, ROW),
         );
-        let id = ui.id().with(("mcloud-shortcut", index));
+        let id = ui.scope_id().with(("mcloud-shortcut", index));
         let response = ui.interact(rect, id, Sense::click());
-        response
-            .widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, &tile.name));
+        response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, &tile.name));
         if let Page::Artist(artist) = &tile.page {
             widgets::prefetch_artist_on_hover(ui.ctx(), &response, artist, &mut app.actions);
         }
@@ -478,7 +471,7 @@ fn mcloud_shortcuts(app: &mut App, ui: &mut egui::Ui, tiles: &[Tile]) {
                 let play = ui.interact(art, id.with("play"), Sense::click());
                 let label = gettext(app.locale, if playing_here { "Pause" } else { "Play" });
                 play.widget_info(|| {
-                    egui::WidgetInfo::labeled(egui::WidgetType::Button, true, label.as_ref())
+                    egui::WidgetInfo::labeled(egui::Role::Button, true, label.as_ref())
                 });
                 ui.painter().rect_filled(
                     art,
@@ -504,7 +497,7 @@ fn mcloud_shortcuts(app: &mut App, ui: &mut egui::Ui, tiles: &[Tile]) {
                 let more = ui.interact(more_rect, id.with("more"), Sense::click());
                 let label = gettext(app.locale, "More options");
                 more.widget_info(|| {
-                    egui::WidgetInfo::labeled(egui::WidgetType::Button, true, label.as_ref())
+                    egui::WidgetInfo::labeled(egui::Role::Button, true, label.as_ref())
                 });
                 let color = if more.hovered() {
                     palette.accent
@@ -608,7 +601,6 @@ fn new_releases(app: &mut App, ui: &mut egui::Ui) {
 }
 
 fn release_card(app: &mut App, ui: &mut egui::Ui, album: &Album) {
-    let palette = app.palette;
     let artists =
         crate::api::models::join_names(album.artists.iter().map(|artist| artist.name.as_str()));
     let subtitle = if artists.is_empty() {
@@ -643,18 +635,15 @@ fn release_card(app: &mut App, ui: &mut egui::Ui, album: &Album) {
             .push(Action::Open(Page::Album(album.id.clone())));
     }
     widgets::card_context_menu(
-        ui,
         &card,
         ui.make_persistent_id(("home-new-releases-menu", &album.uri)),
-        &palette,
-    )
-    .show(|ui| {
-        widgets::context_menu_items(ui, app, &album.uri, &album.name, None);
-    });
+        |ui| {
+            widgets::context_menu_items(ui, app, &album.uri, &album.name, None);
+        },
+    );
 }
 
 fn playlist_cards(app: &mut App, ui: &mut egui::Ui, menu: &str, playlists: &[Playlist]) {
-    let palette = app.palette;
     for playlist in playlists {
         let subtitle = playlist
             .description
@@ -691,13 +680,7 @@ fn playlist_cards(app: &mut App, ui: &mut egui::Ui, menu: &str, playlists: &[Pla
             app.actions
                 .push(Action::Open(Page::Playlist(playlist.id.clone())));
         }
-        widgets::card_context_menu(
-            ui,
-            &card,
-            ui.make_persistent_id((menu, &playlist.uri)),
-            &palette,
-        )
-        .show(|ui| {
+        widgets::card_context_menu(&card, ui.make_persistent_id((menu, &playlist.uri)), |ui| {
             let owned = app.user_id().is_some_and(|id| playlist.owned_by(id));
             widgets::context_menu_items(
                 ui,
@@ -783,14 +766,18 @@ fn recently_played(app: &mut App, ui: &mut egui::Ui) {
                         .push(Action::Open(Page::Album(album.id.clone())));
                 }
                 widgets::card_context_menu(
-                    ui,
                     &card,
                     ui.make_persistent_id(("home-recently_played-menu", &track.uri)),
-                    &palette,
-                )
-                .show(|ui| {
-                    widgets::item_menu(ui, app, &PlayableItem::Track(track.clone()), None, None);
-                });
+                    |ui| {
+                        widgets::item_menu(
+                            ui,
+                            app,
+                            &PlayableItem::Track(track.clone()),
+                            None,
+                            None,
+                        );
+                    },
+                );
             }
         },
     );
@@ -946,20 +933,18 @@ fn podcasts(app: &mut App, ui: &mut egui::Ui) {
                     app.actions.push(Action::Open(Page::Show(show.id.clone())));
                 }
                 widgets::card_context_menu(
-                    ui,
                     &card,
                     ui.make_persistent_id(("home-podcasts-menu", &episode.uri)),
-                    &palette,
-                )
-                .show(|ui| {
-                    widgets::item_menu(
-                        ui,
-                        app,
-                        &PlayableItem::Episode(episode.clone()),
-                        None,
-                        None,
-                    );
-                });
+                    |ui| {
+                        widgets::item_menu(
+                            ui,
+                            app,
+                            &PlayableItem::Episode(episode.clone()),
+                            None,
+                            None,
+                        );
+                    },
+                );
             }
         },
     );
@@ -1036,14 +1021,12 @@ fn top_artists(app: &mut App, ui: &mut egui::Ui) {
                         .push(Action::Open(Page::Artist(artist.id.clone())));
                 }
                 widgets::card_context_menu(
-                    ui,
                     &card,
                     ui.make_persistent_id(("home-top_artists-menu", &artist.uri)),
-                    &palette,
-                )
-                .show(|ui| {
-                    widgets::context_menu_items(ui, app, &artist.uri, &artist.name, None);
-                });
+                    |ui| {
+                        widgets::context_menu_items(ui, app, &artist.uri, &artist.name, None);
+                    },
+                );
             }
         },
     );

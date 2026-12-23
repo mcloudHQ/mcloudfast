@@ -11,6 +11,7 @@ pub(crate) mod friends;
 pub mod home;
 mod keys;
 pub mod library;
+mod line;
 pub mod login;
 mod lyrics;
 pub mod mcloud;
@@ -50,6 +51,7 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
     mcloud::set_palette(&app.palette);
     mcloud::set_locale(ctx, app.locale);
     mcloud::set_apple_cards(app.settings.mcloud_home_cards);
+    crate::look::follow_interface(ctx, &app.palette);
     keys::handle(app, ctx);
     for path in winamp::dropped_skins(ctx) {
         app.actions.push(Action::InstallSkin(path));
@@ -196,7 +198,7 @@ fn keep_room_for_panels(app: &App, ctx: &Context) {
                 || mcloud_devices),
     )
     .round();
-    let id = Id::new("main-min-width");
+    let id = Id::unique("main-min-width");
     let sent = ctx.data(|data| data.get_temp::<f32>(id));
     // The window starts at MAIN_MIN_SIZE, so there is nothing to send until
     // the panels need more.
@@ -223,9 +225,11 @@ pub(crate) struct PanelFit {
 /// least its top bar needs (#624). The width chosen for the panel stays in
 /// the settings and comes back once the window widens again.
 ///
-/// `room` is what the panel and everything after it share.
+/// `room` is what the panel and everything after it share. `ui` is the one
+/// the panel is shown in: since egui 0.37 a panel's id comes from its parent
+/// `Ui` and its salt.
 pub(crate) fn yielding_panel(
-    ctx: &Context,
+    ui: &egui::Ui,
     id: &str,
     range: std::ops::RangeInclusive<f32>,
     chosen: f32,
@@ -238,7 +242,8 @@ pub(crate) fn yielding_panel(
     // its handle, hand it back the chosen width, either way: a resize made
     // elsewhere (the fullscreen queue column shares the queue width) shows
     // here too, and the panel never writes a stale width back over it.
-    let id = Id::new(id);
+    let ctx = ui.ctx();
+    let id = ui.make_persistent_id(id);
     if !ctx.is_being_dragged(id.with("__resize"))
         && let Some(mut state) = egui::containers::panel::PanelState::load(ctx, id)
         && (state.outer_rect.width() - width).abs() > 0.5
@@ -252,15 +257,24 @@ pub(crate) fn yielding_panel(
     }
 }
 
-/// Whether the person is dragging this panel's resize handle right now.
-pub(crate) fn panel_dragged(ctx: &Context, id: &str) -> bool {
-    ctx.is_being_dragged(Id::new(id).with("__resize"))
+/// Whether the person is dragging the resize handle of the panel `id`
+/// shown in `ui` right now.
+pub(crate) fn panel_dragged(ui: &egui::Ui, id: &str) -> bool {
+    ui.ctx()
+        .is_being_dragged(ui.make_persistent_id(id).with("__resize"))
 }
 
 /// Whether a panel's new width is one the person chose: it moved while not
 /// held back by the page, or by their own drag.
-pub(crate) fn panel_width_chosen(ctx: &Context, id: &str, fit: &PanelFit) -> bool {
-    !fit.yielding || panel_dragged(ctx, id)
+pub(crate) fn panel_width_chosen(ui: &egui::Ui, id: &str, fit: &PanelFit) -> bool {
+    !fit.yielding || panel_dragged(ui, id)
+}
+
+/// The id of the panel `id` shown in the root `Ui`, as the app shows its
+/// side panels and player bar.
+#[cfg(test)]
+pub(crate) fn root_panel_id(id: &str) -> Id {
+    egui::ViewportId::ROOT.root_ui_id().with(id)
 }
 
 /// Keeps the most recent loading preview of each metadata type available to
@@ -276,8 +290,8 @@ fn loading_preview<T>(
 where
     T: Send + Sync + 'static,
 {
-    let memory_id = Id::new("collection-loading-preview");
-    let key = Id::new(key);
+    let memory_id = Id::unique("collection-loading-preview");
+    let key = Id::unique(key);
     if details.get().is_some() {
         ctx.data(|data| data.get_temp::<(Id, Arc<T>)>(memory_id))
             .filter(|(stored_key, _)| *stored_key == key)
@@ -380,7 +394,7 @@ fn central(app: &mut App, ui: &mut egui::Ui) {
             // The wash belongs to the page's hero, so it scrolls away with
             // it. The page's offset is known once it has been laid out, so
             // the previous frame's serves.
-            let scrolled_id = Id::new(("page-scrolled", page.encode()));
+            let scrolled_id = Id::unique(("page-scrolled", page.encode()));
             let scrolled = ui
                 .ctx()
                 .data(|data| data.get_temp::<f32>(scrolled_id))
@@ -482,55 +496,64 @@ fn central(app: &mut App, ui: &mut egui::Ui) {
                 widgets::PAGE_PADDING
             };
             let page_key = page.encode();
-            let mut area = egui::ScrollArea::vertical()
-                .id_salt(("page", &page_key))
-                .auto_shrink([false, false]);
+            let mut area = egui::ScrollArea::vertical().auto_shrink([false, false]);
             if let Some((_, offset)) = app.restore_scroll.take().filter(|(at, _)| *at == page_key) {
                 area = area.vertical_scroll_offset(offset);
             }
-            let scroll = crate::autoscroll::show(ui, area, egui::Vec2b::new(false, true), |ui| {
-                Frame::new()
-                    .inner_margin(Margin {
-                        left: side as i8,
-                        right: side as i8,
-                        top: top_margin,
-                        bottom: 48 + page_clearance,
-                    })
-                    .show(ui, |ui| {
-                        ui.set_min_width(ui.available_width());
-                        match page {
-                            Page::Home => home::show(app, ui),
-                            Page::TopSongs => collection::top_songs(app, ui),
-                            Page::NewReleases => new_releases::page(app, ui),
-                            Page::Search => search::show(app, ui),
-                            Page::SearchKind(kind) => search::show_kind(app, ui, kind),
-                            Page::LikedSongs => collection::liked(app, ui),
-                            Page::Albums
-                            | Page::Artists
-                            | Page::Podcasts
-                            | Page::Episodes
-                            | Page::RecentlyAdded
-                            | Page::AllPlaylists => library::show(app, ui, page),
-                            Page::Browse => browse::show(app, ui),
-                            Page::Playlist(id) => collection::playlist(app, ui, &id),
-                            Page::Album(id) => collection::album(app, ui, &id),
-                            Page::Artist(id) => artist::show(app, ui, &id),
-                            Page::Show(id) => show::show(app, ui, &id),
-                            Page::User(id) => user::show(app, ui, &id),
-                            Page::Radio(seed) => radio::radio(app, ui, &seed),
-                            Page::Queue => queue::page(app, ui),
-                            Page::Settings => settings::show(app, ui),
-                        }
-                    });
-                if app.dialog.is_none() && !app.show_devices {
-                    keys::scroll_page(ui);
-                }
-            });
-            app.page_scroll = Some((page_key, scroll.state.offset.y));
+            let scroll = crate::autoscroll::show(
+                ui,
+                ("page", &page_key),
+                area,
+                egui::Vec2b::new(false, true),
+                |ui| {
+                    Frame::new()
+                        .inner_margin(Margin {
+                            left: side as i8,
+                            right: side as i8,
+                            top: top_margin,
+                            bottom: 48 + page_clearance,
+                        })
+                        .show(ui, |ui| {
+                            ui.set_min_width(ui.available_width());
+                            match page {
+                                Page::Home => home::show(app, ui),
+                                Page::TopSongs => collection::top_songs(app, ui),
+                                Page::NewReleases => new_releases::page(app, ui),
+                                Page::Search => search::show(app, ui),
+                                Page::SearchKind(kind) => search::show_kind(app, ui, kind),
+                                Page::LikedSongs => collection::liked(app, ui),
+                                Page::Albums
+                                | Page::Artists
+                                | Page::Podcasts
+                                | Page::Episodes
+                                | Page::RecentlyAdded
+                                | Page::AllPlaylists => library::show(app, ui, page),
+                                Page::Browse => browse::show(app, ui),
+                                Page::Playlist(id) => collection::playlist(app, ui, &id),
+                                Page::Album(id) => collection::album(app, ui, &id),
+                                Page::Artist(id) => artist::show(app, ui, &id),
+                                Page::Show(id) => show::show(app, ui, &id),
+                                Page::User(id) => user::show(app, ui, &id),
+                                Page::Radio(seed) => radio::radio(app, ui, &seed),
+                                Page::Queue => queue::page(app, ui),
+                                Page::Settings => settings::show(app, ui),
+                            }
+                        });
+                    if app.dialog.is_none() && !app.show_devices {
+                        keys::scroll_page(ui);
+                    }
+                },
+            );
+            app.page_scroll = Some((page_key, scroll.state.clamped_offset().y));
             ui.ctx()
-                .data_mut(|data| data.insert_temp(scrolled_id, scroll.state.offset.y));
+                .data_mut(|data| data.insert_temp(scrolled_id, scroll.state.clamped_offset().y));
             if !mcloud {
-                header_shadow(ui, scroll.inner_rect, scroll.state.offset.y, palette.dark);
+                header_shadow(
+                    ui,
+                    scroll.inner_rect,
+                    scroll.state.clamped_offset().y,
+                    palette.dark,
+                );
             } else if artist_tint.is_none() {
                 let topbar_rect = Rect::from_min_size(
                     rect.min,
@@ -864,7 +887,7 @@ fn toasts(app: &mut App, ctx: &egui::Context, bottom_offset: f32) {
         };
         let effect = app.settings.mcloud_glass;
         let over_lyrics = app.lyrics_fullscreen.is_some();
-        egui::Area::new(egui::Id::new("toasts"))
+        egui::Area::new(egui::Id::unique("toasts"))
             .anchor(Align2::CENTER_BOTTOM, vec2(0.0, -bottom))
             .order(egui::Order::Tooltip)
             .interactable(false)
@@ -917,7 +940,7 @@ fn toasts(app: &mut App, ctx: &egui::Context, bottom_offset: f32) {
             });
         return;
     }
-    egui::Area::new(egui::Id::new("toasts"))
+    egui::Area::new(egui::Id::unique("toasts"))
         .anchor(Align2::RIGHT_BOTTOM, vec2(-20.0, -bottom_offset))
         .order(egui::Order::Tooltip)
         .interactable(false)
