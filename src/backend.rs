@@ -1148,6 +1148,11 @@ pub enum Event {
         artwork: Option<crate::images::ArtworkColours>,
     },
     Error(String),
+    /// What GitHub said about mcloudfast's own releases.
+    OwnUpdateChecked {
+        manual: bool,
+        result: Result<Option<crate::releases::Release>, String>,
+    },
     /// GitHub answered an update check, or the request failed.
     UpdateChecked {
         manual: bool,
@@ -4555,6 +4560,15 @@ impl Worker {
         let proxy = self.engine_config.proxy.clone();
         let events = self.events.clone();
         let waker = self.waker.clone();
+        // Spotifast's updater only serves a demo's own feed.
+        if !crate::updates::ENABLED && source.is_github() {
+            tokio::task::spawn_blocking(move || {
+                let result = usable.and_then(|()| crate::releases::check(&proxy));
+                let _ = events.send(Event::OwnUpdateChecked { manual, result });
+                waker.wake();
+            });
+            return;
+        }
         tokio::task::spawn_blocking(move || {
             let result = usable.and_then(|()| {
                 (|| {

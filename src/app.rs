@@ -1047,8 +1047,10 @@ pub struct App {
     pub collapsed_folders: Vec<String>,
     /// A newer release than this build, once GitHub has said so.
     pub update: Option<crate::updates::Release>,
-    /// [`crate::updates::ENABLED`], which upstream's tests of the updater turn on.
-    app_updates: bool,
+    /// A newer mcloudfast than this build, once GitHub has said so.
+    pub own_update: Option<crate::releases::Release>,
+    /// The newer version whose notice was closed, for this run.
+    own_update_closed: Option<String>,
     last_update_check: Option<Instant>,
     pub update_checking: bool,
     pub show_update: bool,
@@ -1715,7 +1717,8 @@ impl App {
             pending_pastes: Vec::new(),
             collapsed_folders: session.collapsed_folders.clone(),
             update: None,
-            app_updates: crate::updates::ENABLED,
+            own_update: None,
+            own_update_closed: None,
             last_update_check: None,
             update_checking: false,
             show_update: false,
@@ -3630,6 +3633,35 @@ impl App {
                         self.update_download = crate::updates::DownloadState::Failed(error)
                     }
                 },
+                Event::OwnUpdateChecked { manual, result } => {
+                    self.update_checking = false;
+                    match result {
+                        Ok(Some(release)) => {
+                            if manual {
+                                // Asked for, so the notice is wanted again.
+                                self.own_update_closed = None;
+                                self.toast(
+                                    // Translators: {version} is a version number such as 1.4.0.
+                                    gettext(self.locale, "Spotifast {version} is available")
+                                        .replace("{version}", &release.version),
+                                );
+                            }
+                            self.own_update = Some(release);
+                        }
+                        Ok(None) => {
+                            self.own_update = None;
+                            if manual {
+                                self.toast(gettext(self.locale, "Spotifast is up to date"));
+                            }
+                        }
+                        Err(error) if manual => self.toast_error(
+                            // Translators: {error} is an error message.
+                            gettext(self.locale, "Couldn't check for updates: {error}")
+                                .replace("{error}", &error),
+                        ),
+                        Err(error) => log::debug!("couldn't check for updates: {error}"),
+                    }
+                }
                 Event::UpdateChecked { manual, result } => {
                     self.update_checking = false;
                     match result {
@@ -5144,8 +5176,7 @@ impl App {
 
         // Not on a metered connection or without internet: the check waits
         // for a connection that will do, and checking by hand still works.
-        if self.app_updates
-            && self.settings.check_for_updates
+        if self.settings.check_for_updates
             && !self.offline
             && !self.downloads_wait()
             && self
@@ -15051,14 +15082,31 @@ impl App {
                     self.backend.send(Command::DiscoverReceivers);
                 }
             }
-            // The app reads no releases of its own, only a demo's feed.
-            Action::CheckForUpdates if !self.app_updates && self.update_source.is_github() => {
-                self.actions.push(Action::OpenUrl(format!(
-                    "{}/releases",
-                    crate::brand::REPOSITORY
-                )));
-            }
             Action::CheckForUpdates => self.check_for_updates(true),
+            Action::CloseOwnUpdate => {
+                self.own_update_closed = self
+                    .own_update
+                    .as_ref()
+                    .map(|release| release.version.clone());
+            }
+            Action::InstallOwnUpdate => {
+                let Some(release) = self.own_update.clone() else {
+                    return;
+                };
+                if !crate::releases::installed() {
+                    // Built from source or moved: the installer would add a
+                    // second copy instead of replacing this one.
+                    self.actions.push(Action::OpenUrl(release.url));
+                    return;
+                }
+                match crate::releases::install(&self.dirs.state.join("update.log")) {
+                    Ok(()) => self.toast(gettext(self.locale, "Downloading update…")),
+                    Err(error) => {
+                        log::warn!("couldn't start the installer: {error}");
+                        self.actions.push(Action::OpenUrl(release.url));
+                    }
+                }
+            }
             Action::ShowUpdate => {
                 self.show_update = true;
                 // The check that finds a release says whether this copy can
@@ -15859,6 +15907,13 @@ impl App {
         }
     }
 
+    /// The newer mcloudfast to tell about, until its notice is closed.
+    pub fn own_update_notice(&self) -> Option<&crate::releases::Release> {
+        self.own_update
+            .as_ref()
+            .filter(|release| self.own_update_closed.as_ref() != Some(&release.version))
+    }
+
     fn check_for_updates(&mut self, manual: bool) {
         if self.update_checking
             || (self.offline && self.update_source.is_github())
@@ -16408,8 +16463,7 @@ impl App {
             deadlines.push(self.last_eviction + EVICT_EVERY);
         }
         // A check or a download on its way wakes the app when it answers.
-        if self.app_updates
-            && self.settings.check_for_updates
+        if self.settings.check_for_updates
             && !self.offline
             && !self.downloads_wait()
             && !self.update_checking
@@ -28040,7 +28094,6 @@ mod tests {
     fn the_tray_sleeps_until_its_next_timer() {
         use fastframe_shell::{HEADLESS_TICK, Headless};
         let mut app = headless_app();
-        app.app_updates = true;
         app.settings.check_for_updates = false;
         app.settings_dirty = false;
         app.session_dirty = false;
@@ -30483,33 +30536,46 @@ mod tests {
         );
     }
 
-    /// The releases the updater knows are Spotifast's: the app never asks for
-    /// them, whatever the settings taken over from Spotifast say, and asking
-    /// by hand opens this app's own.
+    /// A newer mcloudfast shows its notice until it is closed; asking by
+    /// hand brings it back, and a newer one still shows its own.
     #[test]
-    fn the_app_never_looks_for_spotifasts_releases() {
+    fn a_newer_release_is_told_until_its_notice_is_closed() {
         let mut app = headless_app();
-        app.settings.check_for_updates = true;
-        app.settings.update_automatically = true;
-        app.last_update_check = None;
         let ctx = egui::Context::default();
-        let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
-            app.background_frame(ui.ctx());
-        });
-        output.textures_delta.clear();
-        assert!(app.last_update_check.is_none() && !app.update_checking);
+        let release = |version: &str| crate::releases::Release {
+            version: version.into(),
+            url: format!("https://github.com/mcloudHQ/mcloudfast/releases/tag/{version}"),
+        };
+        let answer = |app: &mut App, manual, version: Option<&str>| {
+            app.update_checking = true;
+            let result = Ok(version.map(release));
+            app.handle_backend_events(vec![Event::OwnUpdateChecked { manual, result }]);
+            assert!(!app.update_checking);
+        };
+        answer(&mut app, false, None);
+        assert_eq!(app.own_update_notice(), None);
+        answer(&mut app, false, Some("1.0.0"));
+        assert_eq!(app.own_update_notice(), Some(&release("1.0.0")));
 
+        app.apply(Action::CloseOwnUpdate, &ctx);
+        answer(&mut app, false, Some("1.0.0"));
+        assert_eq!(app.own_update_notice(), None, "closed for this run");
+        answer(&mut app, false, Some("1.0.1"));
+        assert_eq!(app.own_update_notice(), Some(&release("1.0.1")));
+
+        app.apply(Action::CloseOwnUpdate, &ctx);
+        answer(&mut app, true, Some("1.0.1"));
+        assert!(app.own_update_notice().is_some(), "asked for by hand");
+
+        // Not where the installer puts it: the release's page opens instead.
         app.actions.clear();
-        app.apply(Action::CheckForUpdates, &ctx);
-        assert!(!app.update_checking);
+        app.apply(Action::InstallOwnUpdate, &ctx);
         assert!(
-            matches!(
-                app.actions.as_slice(),
-                [Action::OpenUrl(url)] if url == "https://github.com/mcloudHQ/mcloudfast/releases"
-            ),
+            matches!(app.actions.as_slice(), [Action::OpenUrl(url)] if url.ends_with("/1.0.1")),
             "{:?}",
             app.actions
         );
+        app.backend.shutdown();
     }
 
     /// The daily update check waits for a connection that is not metered,
@@ -30530,7 +30596,6 @@ mod tests {
             ),
         ] {
             let mut app = headless_app();
-            app.app_updates = true;
             app.settings.check_for_updates = true;
             app.last_update_check = None;
             app.follows_reachability = follows;

@@ -1773,6 +1773,12 @@ pub fn apply_flags(app: &mut App, page: Option<&str>, show: Option<&str>) {
             "personal-app" => app.dialog = Some(Dialog::PersonalAppIntro),
             "slow-banner" => app.slow_banner = true,
             "audio-key-banner" => app.audio_key_banner = true,
+            "new-release" => {
+                app.own_update = Some(crate::releases::Release {
+                    version: "0.18.0-beta.2".into(),
+                    url: format!("{}/releases", crate::brand::REPOSITORY),
+                });
+            }
             "many-devices" => {
                 app.show_devices = true;
                 app.devices.extend((0..40).map(|index| Device {
@@ -4827,8 +4833,9 @@ mod tests {
             let text = settings_text(&ctx, &mut app, query);
             assert!(text.iter().any(|text| text == row), "{query}: {text:?}");
         }
-        // The app has no updater, so Settings offers none.
-        for title in ["Automatic update checks", "Update automatically"] {
+        // Installing an update is always asked for, so Settings offers no
+        // switch for it.
+        for title in ["Update automatically"] {
             let text = settings_text(&ctx, &mut app, title);
             assert!(
                 text.iter().filter(|label| *label == title).count() <= 1,
@@ -9939,6 +9946,7 @@ mod tests {
             for title in [
                 "Keep music playing when the window closes",
                 "Start with your computer",
+                "Automatic update checks",
             ] {
                 let text = settings_text(&ctx, &mut app, title);
                 assert!(

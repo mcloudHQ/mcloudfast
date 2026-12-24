@@ -484,6 +484,8 @@ fn central(app: &mut App, ui: &mut egui::Ui) {
                     audio_key_banner(app, ui);
                 } else if app.slow_banner {
                     slow_banner(app, ui);
+                } else {
+                    own_update_banner(app, ui);
                 }
             }
             // mcloud's floating player covers the page's end.
@@ -580,7 +582,10 @@ fn central(app: &mut App, ui: &mut egui::Ui) {
 pub(super) fn shows_banner(app: &App, page: &Page) -> bool {
     app.dialog.is_none()
         && *page != Page::Settings
-        && (app.soloist_waiting() || app.audio_key_banner || app.slow_banner)
+        && (app.soloist_waiting()
+            || app.audio_key_banner
+            || app.slow_banner
+            || app.own_update_notice().is_some())
 }
 
 /// Where the "Why?" link of the slow-app banner leads.
@@ -649,6 +654,38 @@ fn audio_key_banner(app: &mut App, ui: &mut egui::Ui) {
             ),
         ],
         Some(Action::CloseAudioKeyBanner),
+    );
+}
+
+/// A strip under the top bar when there is a newer mcloudfast, with the
+/// button that installs it.
+fn own_update_banner(app: &mut App, ui: &mut egui::Ui) {
+    use crate::i18n::gettext;
+    let locale = app.locale;
+    let Some(release) = app.own_update_notice().cloned() else {
+        return;
+    };
+    banner(
+        app,
+        ui,
+        // Translators: {version} is a version number such as 1.4.0.
+        &gettext(locale, "Spotifast {version} is available").replace("{version}", &release.version),
+        &gettext(
+            locale,
+            "Music playing on this computer will stop when Spotifast restarts.",
+        ),
+        false,
+        vec![
+            (
+                gettext(locale, "Update Spotifast"),
+                Action::InstallOwnUpdate,
+            ),
+            (
+                gettext(locale, "Release notes"),
+                Action::OpenUrl(release.url),
+            ),
+        ],
+        Some(Action::CloseOwnUpdate),
     );
 }
 

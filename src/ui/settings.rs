@@ -3044,7 +3044,9 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
             ),
         ),
     ];
-    if crate::updates::ENABLED && section_matches(&needle, &updates, &update_rows) {
+    // Installing is always asked for: only Spotifast's updater does it alone.
+    let update_rows = &update_rows[..if crate::updates::ENABLED { 2 } else { 1 }];
+    if section_matches(&needle, &updates, update_rows) {
         any_visible = true;
         section(ui, &palette, &updates, |ui| {
             filtered_row(ui, &palette, &needle, &updates, &update_rows[0], |ui| {
@@ -3059,7 +3061,10 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
                     changed = true;
                 }
             });
-            filtered_row(ui, &palette, &needle, &updates, &update_rows[1], |ui| {
+            let Some(automatically) = update_rows.get(1) else {
+                return;
+            };
+            filtered_row(ui, &palette, &needle, &updates, automatically, |ui| {
                 if widgets::switch(
                     ui,
                     &palette,
@@ -3086,7 +3091,7 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
     let source_code = gettext(locale, "Source code");
     let about_rows = [
         RowText::new(
-            format!("{} {}", crate::brand::NAME, env!("CARGO_PKG_VERSION")),
+            format!("{} {}", crate::brand::NAME, crate::releases::RUNNING),
             built_with.clone(),
         ),
         RowText::new(
@@ -3103,7 +3108,7 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
                 ui.vertical(|ui| {
                     theme::text(
                         ui,
-                        format!("{} {}", crate::brand::NAME, env!("CARGO_PKG_VERSION")),
+                        format!("{} {}", crate::brand::NAME, crate::releases::RUNNING),
                         theme::semibold(15.0),
                         palette.text,
                     );
@@ -3123,9 +3128,8 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
                 } else {
                     &check_for_updates
                 };
-                if crate::updates::ENABLED
-                    && theme::soft_button(ui, &palette, Some(Icon::Refresh), check_label, false)
-                        .clicked()
+                if theme::soft_button(ui, &palette, Some(Icon::Refresh), check_label, false)
+                    .clicked()
                     && !app.update_checking
                 {
                     app.actions.push(Action::CheckForUpdates);

@@ -1482,6 +1482,10 @@ pub enum Action {
     /// The listener closed the banner saying Spotify refused a song's
     /// audio key.
     CloseAudioKeyBanner,
+    /// Hides the notice of a newer mcloudfast until the next start.
+    CloseOwnUpdate,
+    /// Runs the installer, which replaces this copy with the newer one.
+    InstallOwnUpdate,
     /// Opens the device picker, to play on a device that fetches its own
     /// audio. Unlike [`Action::ToggleDevicesPopup`] it never closes it.
     PlayOnAnotherDevice,
