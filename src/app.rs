@@ -39885,9 +39885,10 @@ mod tests {
             .method_timeout(Duration::from_secs(2))
             .build()
             .unwrap();
+        let service = format!("org.mpris.MediaPlayer2.{}", crate::brand::SLUG);
         let call = |uri: &str| {
             client.call_method(
-                Some("org.mpris.MediaPlayer2.spotifast"),
+                Some(service.as_str()),
                 "/org/mpris/MediaPlayer2",
                 Some("org.mpris.MediaPlayer2.Player"),
                 "OpenUri",
@@ -39914,7 +39915,7 @@ mod tests {
         assert!(matches!(app.actions.as_slice(), [Action::OpenLink(_)]));
         let schemes: Vec<String> = zbus::blocking::Proxy::new(
             &client,
-            "org.mpris.MediaPlayer2.spotifast",
+            service.as_str(),
             "/org/mpris/MediaPlayer2",
             "org.mpris.MediaPlayer2",
         )
