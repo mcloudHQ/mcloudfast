@@ -1,14 +1,8 @@
 name: Docs
 
+# docs/ is Spotifast's website, for its own domain. mcloudfast has none, so
+# nothing here publishes it by itself.
 on:
-  push:
-    branches: [main]
-    paths:
-      - docs/**
-      - .github/workflows/docs.yml
-      - .github/scripts/indexnow.rb
-  release:
-    types: [published]
   # The release workflow calls this once a stable release is published, so
   # the site at / (built from the newest tag) switches to the new version
   # only when its files can be downloaded. A tag push alone does not deploy:
