@@ -10,7 +10,24 @@ yazılmış native bir Spotify istemcisi) üzerine kurulu bir fork. Amacı
 Music görünümü) Spotifast'e native bir "arayüz stili" olarak taşımak. Hedef,
 Spotify + Spicetify + mcloud ile sayfa sayfa birebir aynı görünüm.
 
-Açmak için: **Ayarlar → Appearance → Interface style → mcloud**.
+Yeni kurulumda mcloud görünümü açık gelir. Değiştirmek için: **Ayarlar →
+Appearance → Interface style**.
+
+## Spotifast'ten ayrılan yerler
+
+- **İsim:** `src/brand.rs`. Çeviriler upstream'deki gibi "Spotifast" der,
+  `src/i18n.rs` gösterirken "mcloudfast" yapar. `.po` dosyalarına elle dokunma.
+  Crate ve derlenen exe'nin adı `spotifast` kaldı, pakette `mcloudfast.exe` olur.
+- **Klasörler:** `src/paths.rs`. İlk açılışta Spotifast'in ayarları kopyalanır,
+  Spotifast'e dokunulmaz. Web API girişi bilerek kopyalanmaz: Spotify yenileme
+  anahtarını değiştirebilir ve iki uygulamadan biri oturumdan düşebilir.
+- **Güncelleyici:** `updates::ENABLED = false`. Kapalı kalmalı, yoksa
+  Spotifast'in kendi sürümünü bizim yerimize kurar.
+- **Kurulum:** `install.ps1`, en yeni sürümdeki `mcloudfast-windows-x64.zip`
+  dosyasını indirir. Aynı komut günceller.
+- **Sürüm çıkarma:** `mcloudfast-v0.18.0-beta.1` gibi bir etiket
+  `mcloudfast-release.yml` iş akışını başlatır ve taslak sürüm oluşturur.
+  `v*` etiketi atma, upstream'in `release.yml` dosyasını çalıştırır.
 
 ## Repo
 

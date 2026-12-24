@@ -25,8 +25,8 @@
 //! instance the same way, as `open-link`.
 
 /// The name every request and reply starts with, so a copy of another app
-/// never obeys Spotifast's requests.
-const NAME: &str = "spotifast";
+/// never obeys this app's requests, nor Spotifast this one's.
+const NAME: &str = crate::brand::SLUG;
 
 /// The reply to an accepted command.
 const OK_REPLY: &str = "ok";

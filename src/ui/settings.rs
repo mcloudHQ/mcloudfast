@@ -127,13 +127,9 @@ fn eq_preset_controls(app: &mut App, ui: &mut egui::Ui, current: Option<&str>) {
     ui.data_mut(|data| data.insert_temp(name_id, name));
 }
 
-/// The GitHub release page of the running version, opened by About's
-/// Release notes button. Every release is tagged `v` and its version.
-const RELEASE_NOTES_URL: &str = concat!(
-    env!("CARGO_PKG_REPOSITORY"),
-    "/releases/tag/v",
-    env!("CARGO_PKG_VERSION")
-);
+/// The releases, opened by About's Release notes button. Not the running
+/// version's own page: a beta's tag carries a suffix the version does not.
+const RELEASE_NOTES_URL: &str = concat!(env!("CARGO_PKG_REPOSITORY"), "/releases");
 
 fn section_matches(needle: &str, title: &str, rows: &[RowText<'_>]) -> bool {
     let needle = needle.trim().to_lowercase();
@@ -3048,7 +3044,7 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
             ),
         ),
     ];
-    if section_matches(&needle, &updates, &update_rows) {
+    if crate::updates::ENABLED && section_matches(&needle, &updates, &update_rows) {
         any_visible = true;
         section(ui, &palette, &updates, |ui| {
             filtered_row(ui, &palette, &needle, &updates, &update_rows[0], |ui| {
@@ -3090,7 +3086,7 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
     let source_code = gettext(locale, "Source code");
     let about_rows = [
         RowText::new(
-            format!("Spotifast {}", env!("CARGO_PKG_VERSION")),
+            format!("{} {}", crate::brand::NAME, env!("CARGO_PKG_VERSION")),
             built_with.clone(),
         ),
         RowText::new(
@@ -3107,7 +3103,7 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
                 ui.vertical(|ui| {
                     theme::text(
                         ui,
-                        format!("Spotifast {}", env!("CARGO_PKG_VERSION")),
+                        format!("{} {}", crate::brand::NAME, env!("CARGO_PKG_VERSION")),
                         theme::semibold(15.0),
                         palette.text,
                     );
@@ -3127,8 +3123,9 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
                 } else {
                     &check_for_updates
                 };
-                if theme::soft_button(ui, &palette, Some(Icon::Refresh), check_label, false)
-                    .clicked()
+                if crate::updates::ENABLED
+                    && theme::soft_button(ui, &palette, Some(Icon::Refresh), check_label, false)
+                        .clicked()
                     && !app.update_checking
                 {
                     app.actions.push(Action::CheckForUpdates);
@@ -3666,13 +3663,10 @@ mod tests {
     }
 
     #[test]
-    fn release_notes_open_the_running_version_release_page() {
+    fn release_notes_open_this_apps_releases() {
         assert_eq!(
             RELEASE_NOTES_URL,
-            format!(
-                "https://github.com/crmne/spotifast/releases/tag/v{}",
-                env!("CARGO_PKG_VERSION")
-            )
+            "https://github.com/mcloudHQ/mcloudfast/releases"
         );
     }
 

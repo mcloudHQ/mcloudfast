@@ -4073,7 +4073,7 @@ mod tests {
             let button = accessible_node(
                 &tree,
                 if setup {
-                    "Register Spotifast"
+                    "Register mcloudfast"
                 } else {
                     "Close banner"
                 },
@@ -4187,7 +4187,7 @@ mod tests {
             let button = accessible_node(
                 &tree,
                 if setup {
-                    "Register Spotifast"
+                    "Register mcloudfast"
                 } else {
                     "Not now"
                 },
@@ -4544,7 +4544,7 @@ mod tests {
         app.dialog = Some(Dialog::PersonalAppIntro);
         accessible_frame(&ctx, &mut app, vec![]);
         let tree = accessible_frame(&ctx, &mut app, vec![]);
-        let setup = accessible_node(&tree, "Register Spotifast", Role::Button);
+        let setup = accessible_node(&tree, "Register mcloudfast", Role::Button);
         accessible_frame(
             &ctx,
             &mut app,
@@ -4818,7 +4818,6 @@ mod tests {
             ("without a cover", "Compact track list"),
             ("Ctrl+0", "Interface zoom"),
             ("Rust", "About"),
-            ("installs them the next time", "Update automatically"),
         ] {
             let query = if cfg!(target_os = "macos") && query == "Ctrl+0" {
                 "Cmd+0"
@@ -4827,6 +4826,14 @@ mod tests {
             };
             let text = settings_text(&ctx, &mut app, query);
             assert!(text.iter().any(|text| text == row), "{query}: {text:?}");
+        }
+        // The app has no updater, so Settings offers none.
+        for title in ["Automatic update checks", "Update automatically"] {
+            let text = settings_text(&ctx, &mut app, title);
+            assert!(
+                text.iter().filter(|label| *label == title).count() <= 1,
+                "{title}: {text:?}"
+            );
         }
         // fastframe-audio is the only output: Settings has no backend row.
         for query in ["Rodio", "ALSA", "PulseAudio"] {
@@ -4855,13 +4862,13 @@ mod tests {
 
         app.settings.web_client_id = None;
         app.web_app = None;
-        let text = settings_text(&ctx, &mut app, "Spotifast registered");
+        let text = settings_text(&ctx, &mut app, "mcloudfast registered");
         assert!(!text.iter().any(|text| text == "Account"));
         assert!(text.iter().any(|text| text.starts_with("No settings for")));
         app.settings.web_client_id = Some("test-client".into());
         app.web_app = Some("test-client".into());
-        let text = settings_text(&ctx, &mut app, "Spotifast registered");
-        assert!(text.iter().any(|text| text == "Spotifast registered"));
+        let text = settings_text(&ctx, &mut app, "mcloudfast registered");
+        assert!(text.iter().any(|text| text == "mcloudfast registered"));
         app.backend.shutdown();
     }
 
@@ -4871,17 +4878,17 @@ mod tests {
         app.settings.web_client_id = None;
         app.web_app = None;
         let text = settings_text(&ctx, &mut app, "Account");
-        assert!(text.iter().any(|text| text == "Register Spotifast"));
+        assert!(text.iter().any(|text| text == "Register mcloudfast"));
 
         app.settings.web_client_id = Some("test-client".into());
         let text = settings_text(&ctx, &mut app, "Account");
-        assert!(text.iter().any(|text| text == "Register Spotifast"));
+        assert!(text.iter().any(|text| text == "Register mcloudfast"));
         assert!(text.iter().any(|text| text == "Authorize your Client ID"));
 
         app.web_app = Some("test-client".into());
         let text = settings_text(&ctx, &mut app, "Account");
-        assert!(text.iter().any(|text| text == "Spotifast registered"));
-        assert!(!text.iter().any(|text| text == "Register Spotifast"));
+        assert!(text.iter().any(|text| text == "mcloudfast registered"));
+        assert!(!text.iter().any(|text| text == "Register mcloudfast"));
         assert!(!text.iter().any(|text| text == "Setup guide"));
         app.backend.shutdown();
     }
@@ -8835,7 +8842,7 @@ mod tests {
                             "{:?} is cut off at {size:?} in {state:?}",
                             text.galley.job.text
                         );
-                        if text.galley.job.text == "Spotifast" {
+                        if text.galley.job.text == crate::brand::NAME {
                             title = Some(rect);
                         }
                     }
@@ -9932,8 +9939,6 @@ mod tests {
             for title in [
                 "Keep music playing when the window closes",
                 "Start with your computer",
-                "Automatic update checks",
-                "Update automatically",
             ] {
                 let text = settings_text(&ctx, &mut app, title);
                 assert!(

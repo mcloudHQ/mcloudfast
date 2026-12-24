@@ -2,7 +2,29 @@
 //! for every message a catalog has not translated yet. The interface follows
 //! the operating system's language unless Settings names another one.
 
-pub use fastframe_i18n::{gettext, ngettext, pgettext};
+use std::borrow::Cow;
+
+use crate::brand::named;
+
+/// [`fastframe_i18n::gettext`], saying this app's name.
+pub fn gettext(locale: Locale, source: &'static str) -> Cow<'static, str> {
+    named(fastframe_i18n::gettext(locale, source))
+}
+
+/// [`fastframe_i18n::pgettext`], saying this app's name.
+pub fn pgettext(locale: Locale, context: &'static str, source: &'static str) -> Cow<'static, str> {
+    named(fastframe_i18n::pgettext(locale, context, source))
+}
+
+/// [`fastframe_i18n::ngettext`], saying this app's name.
+pub fn ngettext(
+    locale: Locale,
+    singular: &'static str,
+    plural: &'static str,
+    count: u32,
+) -> Cow<'static, str> {
+    named(fastframe_i18n::ngettext(locale, singular, plural, count))
+}
 
 include!(concat!(env!("OUT_DIR"), "/catalogs.rs"));
 

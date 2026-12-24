@@ -1047,6 +1047,8 @@ pub struct App {
     pub collapsed_folders: Vec<String>,
     /// A newer release than this build, once GitHub has said so.
     pub update: Option<crate::updates::Release>,
+    /// [`crate::updates::ENABLED`], which upstream's tests of the updater turn on.
+    app_updates: bool,
     last_update_check: Option<Instant>,
     pub update_checking: bool,
     pub show_update: bool,
@@ -1079,7 +1081,7 @@ const RECENTS_PAGE: u32 = 50;
 /// Who the desktop's media controls belong to. Links to Spotify, as
 /// `spotify:` URIs or web addresses, are what they may ask Spotifast to open.
 fn media_app() -> fastframe_now_playing::App {
-    let mut app = fastframe_now_playing::App::new("spotifast", "Spotifast");
+    let mut app = fastframe_now_playing::App::new(crate::brand::SLUG, crate::brand::NAME);
     app.uri_schemes = vec!["spotify".into(), "https".into(), "http".into()];
     app
 }
@@ -1231,13 +1233,13 @@ fn tray_icon_colour(choice: crate::settings::TrayIcon) -> fastframe_tray::IconCo
 fn tray_config() -> fastframe_tray::Config {
     use fastframe_tray::MenuItem;
     fastframe_tray::Config {
-        id: "spotifast",
-        title: "Spotifast".into(),
+        id: crate::brand::SLUG,
+        title: crate::brand::NAME.into(),
         icon: util::app_icon_rgba,
         template_icon: Some(util::tray_template_rgba),
         themed_icon: true,
         menu: vec![
-            MenuItem::action(TRAY_SHOW, "Show or hide Spotifast"),
+            MenuItem::action(TRAY_SHOW, format!("Show or hide {}", crate::brand::NAME)),
             MenuItem::action(TRAY_MAIN_WINDOW, "Open main window"),
             MenuItem::Separator,
             MenuItem::action(TRAY_PLAY_PAUSE, play_pause_label(false)),
@@ -1713,6 +1715,7 @@ impl App {
             pending_pastes: Vec::new(),
             collapsed_folders: session.collapsed_folders.clone(),
             update: None,
+            app_updates: crate::updates::ENABLED,
             last_update_check: None,
             update_checking: false,
             show_update: false,
@@ -5141,7 +5144,8 @@ impl App {
 
         // Not on a metered connection or without internet: the check waits
         // for a connection that will do, and checking by hand still works.
-        if self.settings.check_for_updates
+        if self.app_updates
+            && self.settings.check_for_updates
             && !self.offline
             && !self.downloads_wait()
             && self
@@ -6357,10 +6361,7 @@ impl App {
                 MenuCommand::VolumeDown => (Action::VolumeBy(-5), false),
                 MenuCommand::ToggleMute => (Action::ToggleMute, false),
                 MenuCommand::CheckForUpdates => (Action::CheckForUpdates, false),
-                MenuCommand::OpenRepo => (
-                    Action::OpenUrl("https://github.com/crmne/spotifast".into()),
-                    false,
-                ),
+                MenuCommand::OpenRepo => (Action::OpenUrl(crate::brand::REPOSITORY.into()), false),
                 MenuCommand::Home => (Action::Open(Page::Home), true),
                 MenuCommand::Search => (Action::FocusSearch, true),
                 MenuCommand::LikedSongs => (Action::Open(Page::LikedSongs), true),
@@ -15050,6 +15051,13 @@ impl App {
                     self.backend.send(Command::DiscoverReceivers);
                 }
             }
+            // The app reads no releases of its own, only a demo's feed.
+            Action::CheckForUpdates if !self.app_updates && self.update_source.is_github() => {
+                self.actions.push(Action::OpenUrl(format!(
+                    "{}/releases",
+                    crate::brand::REPOSITORY
+                )));
+            }
             Action::CheckForUpdates => self.check_for_updates(true),
             Action::ShowUpdate => {
                 self.show_update = true;
@@ -16400,7 +16408,8 @@ impl App {
             deadlines.push(self.last_eviction + EVICT_EVERY);
         }
         // A check or a download on its way wakes the app when it answers.
-        if self.settings.check_for_updates
+        if self.app_updates
+            && self.settings.check_for_updates
             && !self.offline
             && !self.downloads_wait()
             && !self.update_checking
@@ -16559,9 +16568,11 @@ impl App {
     /// Keeps the current track in the window and taskbar title (#94).
     fn sync_window_title(&mut self, ctx: &egui::Context) {
         let title = match self.now_playing().filter(|now| now.playing) {
-            Some(now) if now.subtitle.is_empty() => format!("{} - Spotifast", now.title),
+            Some(now) if now.subtitle.is_empty() => {
+                format!("{} - {}", now.title, crate::brand::NAME)
+            }
             Some(now) => format!("{} - {}", now.subtitle, now.title),
-            None => "Spotifast".to_string(),
+            None => crate::brand::NAME.to_string(),
         };
         if title != self.window_title {
             ctx.send_viewport_cmd(egui::ViewportCommand::Title(title.clone()));
@@ -26574,7 +26585,7 @@ mod tests {
         let toast = app.toasts.last().expect("a notice");
         assert_eq!(toast.kind, ToastKind::Error);
         assert!(
-            toast.message.contains("until Spotifast quits"),
+            toast.message.contains("until mcloudfast quits"),
             "{}",
             toast.message
         );
@@ -28029,6 +28040,7 @@ mod tests {
     fn the_tray_sleeps_until_its_next_timer() {
         use fastframe_shell::{HEADLESS_TICK, Headless};
         let mut app = headless_app();
+        app.app_updates = true;
         app.settings.check_for_updates = false;
         app.settings_dirty = false;
         app.session_dirty = false;
@@ -30471,6 +30483,35 @@ mod tests {
         );
     }
 
+    /// The releases the updater knows are Spotifast's: the app never asks for
+    /// them, whatever the settings taken over from Spotifast say, and asking
+    /// by hand opens this app's own.
+    #[test]
+    fn the_app_never_looks_for_spotifasts_releases() {
+        let mut app = headless_app();
+        app.settings.check_for_updates = true;
+        app.settings.update_automatically = true;
+        app.last_update_check = None;
+        let ctx = egui::Context::default();
+        let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
+            app.background_frame(ui.ctx());
+        });
+        output.textures_delta.clear();
+        assert!(app.last_update_check.is_none() && !app.update_checking);
+
+        app.actions.clear();
+        app.apply(Action::CheckForUpdates, &ctx);
+        assert!(!app.update_checking);
+        assert!(
+            matches!(
+                app.actions.as_slice(),
+                [Action::OpenUrl(url)] if url == "https://github.com/mcloudHQ/mcloudfast/releases"
+            ),
+            "{:?}",
+            app.actions
+        );
+    }
+
     /// The daily update check waits for a connection that is not metered,
     /// and, where the app follows the system's word on it, for the internet.
     /// Where it does not (Windows), a "no internet" hint holds nothing back.
@@ -30489,6 +30530,7 @@ mod tests {
             ),
         ] {
             let mut app = headless_app();
+            app.app_updates = true;
             app.settings.check_for_updates = true;
             app.last_update_check = None;
             app.follows_reachability = follows;
@@ -32641,7 +32683,7 @@ mod tests {
         assert_eq!(app.update, None);
         assert_eq!(
             app.toasts.last().map(|toast| toast.message.as_str()),
-            Some("Spotifast is up to date")
+            Some("mcloudfast is up to date")
         );
 
         app.toasts.clear();
@@ -32864,7 +32906,7 @@ mod tests {
         );
         assert_eq!(
             app.toasts.last().map(|toast| toast.message.as_str()),
-            Some("Spotifast 1.2.3 is available")
+            Some("mcloudfast 1.2.3 is available")
         );
     }
 
@@ -39280,7 +39322,7 @@ mod tests {
                 "unknown",
                 // Local playback is this computer, which Spotify has not
                 // named because it is not a remote device.
-                "Spotifast",
+                "mcloudfast",
             ]
         );
         // No devices seen yet is an empty array, not an empty string, so a

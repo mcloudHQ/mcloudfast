@@ -1,0 +1,58 @@
+name: mcloudfast release
+
+# mcloudfast's own downloads, which install.ps1 fetches. Upstream's release
+# workflow (release.yml) answers to v* tags and publishes Spotifast's packages,
+# so these tags start with the app's name instead: mcloudfast-v0.18.0-beta.1.
+on:
+  push:
+    tags: ['mcloudfast-v*']
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+      # The app reports the crate's version, so the tag may only add a suffix.
+      - name: The tag and the crate version must agree
+        shell: bash
+        run: |
+          version=$(grep -m1 -E '^version[[:space:]]*=' Cargo.toml | sed -E 's/.*"([^"]+)".*/\1/')
+          case "$GITHUB_REF_NAME" in
+            "mcloudfast-v$version" | "mcloudfast-v$version-"*) ;;
+            *) echo "::error::$GITHUB_REF_NAME does not name version $version"; exit 1 ;;
+          esac
+      - run: rustup target add x86_64-pc-windows-msvc
+      # As in release.yml: libprojectM needs GLEW, Ninja and the MSVC tools.
+      - run: vcpkg install glew:x64-windows-static
+      - uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+      - run: cargo build --release --locked --target x86_64-pc-windows-msvc
+      # No portable or installer marker goes in: the app keeps its settings in
+      # the per-user folders, where an update leaves them alone.
+      - name: Package
+        shell: pwsh
+        run: |
+          $binary = "target\x86_64-pc-windows-msvc\release\spotifast.exe"
+          $runtime = & dumpbin /dependents $binary | Select-String 'MSVCP[0-9_]*\.dll|VCRUNTIME[0-9_]*\.dll'
+          if ($runtime) { throw "mcloudfast imports an MSVC runtime: $runtime" }
+          New-Item -ItemType Directory dist | Out-Null
+          Copy-Item $binary dist\mcloudfast.exe
+          Copy-Item README.md, LICENSE dist
+          & dist\mcloudfast.exe --version
+          if ($LASTEXITCODE -ne 0) { throw 'The program does not start.' }
+          Compress-Archive -Path dist\* -DestinationPath mcloudfast-windows-x64.zip
+      # A draft, so a person reads the notes before anyone can download it.
+      - name: Draft release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          prerelease=()
+          case "$GITHUB_REF_NAME" in *-v*-*) prerelease=(--prerelease) ;; esac
+          gh release create "$GITHUB_REF_NAME" mcloudfast-windows-x64.zip --draft --verify-tag \
+            --title "mcloudfast ${GITHUB_REF_NAME#mcloudfast-v}" --notes "" "${prerelease[@]}"

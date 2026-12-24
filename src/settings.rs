@@ -452,6 +452,7 @@ pub struct Settings {
     pub theme: ThemeChoice,
     /// The look of the main window. While mcloud draws it, its palette
     /// stands in for the theme, which is kept for switching back.
+    #[serde(default = "first_interface")]
     pub interface: Interface,
     /// How mcloud's floating player draws its glass.
     pub mcloud_glass: GlassEffect,
@@ -715,6 +716,17 @@ impl std::fmt::Debug for Settings {
     }
 }
 
+/// The look of a window nobody has chosen one for: mcloud's, which is what
+/// this app is for. [`Settings::default`] keeps Spotifast's, which upstream's
+/// tests and demo pages describe.
+fn first_interface() -> Interface {
+    Interface::Mcloud
+}
+
+/// What Spotifast calls this computer among Spotify's devices until the
+/// person names it.
+const SPOTIFAST_DEVICE: &str = "Spotifast";
+
 impl Default for Settings {
     /// Supply the initial preferences and defaults for fields absent from older
     /// settings files, including an inactive playlist ownership filter.
@@ -723,7 +735,7 @@ impl Default for Settings {
             soloist_enabled: false,
             soloist_quality: None,
             soloist_normalize: true,
-            device_name: "Spotifast".to_string(),
+            device_name: crate::brand::NAME.to_string(),
             bitrate: 320,
             normalisation: false,
             autoplay: true,
@@ -949,14 +961,27 @@ impl Settings {
                 let text = text.strip_prefix('\u{feff}').unwrap_or(&text);
                 let mut settings = serde_json::from_str(text).unwrap_or_else(|error| {
                     log::warn!("settings at {} are unreadable: {error}", path.display());
-                    Self::default()
+                    Self::first_run()
                 });
+                // Settings taken over from Spotifast carry its name, and two
+                // devices of one name cannot be told apart.
+                if settings.device_name == SPOTIFAST_DEVICE {
+                    settings.device_name = crate::brand::NAME.to_string();
+                }
                 settings.migrate_proxy(text);
                 settings.forget_unusable_screen_rate();
                 settings.proxy_password_legacy = !settings.proxy_password.is_empty();
                 settings
             }
-            Err(_) => Self::default(),
+            Err(_) => Self::first_run(),
+        }
+    }
+
+    /// The settings of a first start.
+    fn first_run() -> Self {
+        Self {
+            interface: first_interface(),
+            ..Self::default()
         }
     }
 
@@ -1280,6 +1305,28 @@ impl ManualProxy {
 #[cfg(test)]
 mod tests {
     use super::Settings;
+
+    /// Both a first start and settings taken over from Spotifast, which
+    /// has no such choice, open in mcloud; a chosen look stays.
+    #[test]
+    fn mcloud_is_the_look_until_another_is_chosen() {
+        use super::Interface;
+        let path = std::env::temp_dir().join(format!("mcloudfast-look-{}", std::process::id()));
+        let _ = std::fs::remove_file(&path);
+        assert_eq!(Settings::load(&path).interface, Interface::Mcloud);
+
+        std::fs::write(&path, r#"{"device_name":"Spotifast","bitrate":160}"#).unwrap();
+        let taken_over = Settings::load(&path);
+        assert_eq!(taken_over.interface, Interface::Mcloud);
+        assert_eq!(taken_over.bitrate, 160);
+        assert_eq!(taken_over.device_name, "mcloudfast");
+
+        std::fs::write(&path, r#"{"device_name":"Desk","interface":"spotifast"}"#).unwrap();
+        let chosen = Settings::load(&path);
+        assert_eq!(chosen.interface, Interface::Spotifast);
+        assert_eq!(chosen.device_name, "Desk");
+        std::fs::remove_file(&path).unwrap();
+    }
 
     #[test]
     fn new_profiles_follow_the_system_and_saved_choices_are_preserved() {

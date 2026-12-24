@@ -2,7 +2,8 @@
 //!
 //! Configuration, durable non-secret state, and disposable caches live in the
 //! platform's conventional directories, or, for a copy started from the
-//! portable Windows zip, in `spotifast-data` next to the executable (#703).
+//! portable Windows zip, in `mcloudfast-data` next to the executable (#703).
+//! The first start takes over a copy of Spotifast's settings.
 //! Spotify grants use the platform store; the token paths below are retained
 //! only for migration and sign-out cleanup.
 
@@ -13,9 +14,105 @@ use std::path::{Path, PathBuf};
 /// the single-instance files a running installed copy holds locked and the
 /// logs of its runs.
 const FOLDERS: fastframe_dirs::App = fastframe_dirs::App {
-    not_copied: &["instance", "spotifast.log", "spotifast.1.log", "panic.log"],
-    ..fastframe_dirs::App::new("spotifast", "me", "paolino", "spotifast")
+    not_copied: NOT_COPIED,
+    ..fastframe_dirs::App::new(crate::brand::SLUG, "io.github", "mcloudHQ", "mcloudfast")
 };
+
+/// Spotifast's per-user folders, which a first start copies from.
+const SPOTIFAST: fastframe_dirs::App =
+    fastframe_dirs::App::new("spotifast", "me", "paolino", "spotifast");
+
+/// The data folder of a portable Spotifast to copy from instead of
+/// [`SPOTIFAST`], which only the installer knows how to find.
+const IMPORT_FROM: &str = "MCLOUDFAST_IMPORT_FROM";
+
+const NOT_COPIED: &[&str] = &["instance", "spotifast.log", "spotifast.1.log", "panic.log"];
+
+/// What a first start leaves with Spotifast besides [`NOT_COPIED`]: Soloist,
+/// whose files a running player holds and which is fetched again, and the Web
+/// API grants an old version kept in files (see
+/// [`crate::credentials::leave_web_grants`]).
+const NOT_IMPORTED: &[&str] = &[
+    "soloist",
+    "web_api_token.json",
+    "shared_web_api_token.json",
+    "personal_web_api_token.json",
+];
+
+/// Starts `own`, folders no copy of mcloudfast has used yet, with a copy of
+/// the settings in `from`, Spotifast's, and of what it saved for playback.
+/// Never a move: Spotifast keeps its own and stays signed in. `true` when
+/// something was copied.
+///
+/// Each folder is filled beside its place and then moved into it, the settings
+/// last, so a copy that was interrupted is finished at the next start.
+fn import(own: &AppDirs, from: &AppDirs) -> std::io::Result<bool> {
+    if own.settings_file().exists() || !from.settings_file().exists() {
+        return Ok(false);
+    }
+    // macOS keeps both in one folder.
+    let one_folder = own.config == own.state;
+    if !one_folder && from.state.exists() {
+        place(&from.state, &own.state, Some(&from.state))?;
+    }
+    place(
+        &from.config,
+        &own.config,
+        one_folder.then_some(from.state.as_path()),
+    )?;
+    Ok(true)
+}
+
+/// Copies `from` to `to`. With `signed_in`, the state folder the grants of
+/// `from` belong to, the copy gets a profile of its own for them.
+fn place(from: &Path, to: &Path, signed_in: Option<&Path>) -> std::io::Result<()> {
+    let mut partial = to.as_os_str().to_owned();
+    partial.push(".partial");
+    let partial = PathBuf::from(partial);
+    if partial.exists() {
+        std::fs::remove_dir_all(&partial)?;
+    }
+    copy_folder(from, &partial, &[NOT_COPIED, NOT_IMPORTED].concat())?;
+    if let Some(source) = signed_in {
+        crate::credentials::adopt_profile(&partial, source)?;
+        crate::credentials::leave_web_grants(&partial)?;
+    }
+    // The folder may be there already: the single-instance lock is taken
+    // before the folders are looked up. What it holds stays.
+    std::fs::create_dir_all(to)?;
+    let mut names = std::fs::read_dir(&partial)?
+        .map(|entry| entry.map(|entry| entry.file_name()))
+        .collect::<std::io::Result<Vec<_>>>()?;
+    names.sort_by_key(|name| name == "settings.json");
+    for name in names {
+        let own = to.join(&name);
+        if !own.exists() {
+            std::fs::rename(partial.join(&name), own)?;
+        }
+    }
+    std::fs::remove_dir_all(&partial)
+}
+
+/// Copies `from` to `to`, except the entries directly in it that `skipped`
+/// names.
+fn copy_folder(from: &Path, to: &Path, skipped: &[&str]) -> std::io::Result<()> {
+    std::fs::create_dir_all(to)?;
+    for entry in std::fs::read_dir(from)? {
+        let entry = entry?;
+        let name = entry.file_name();
+        if skipped.iter().any(|skipped| name == *skipped) {
+            continue;
+        }
+        // Links are left behind: what they name stays Spotifast's.
+        let kind = entry.file_type()?;
+        if kind.is_dir() {
+            copy_folder(&entry.path(), &to.join(name), &[])?;
+        } else if kind.is_file() {
+            std::fs::copy(entry.path(), to.join(name))?;
+        }
+    }
+    Ok(())
+}
 
 #[derive(Clone, Debug)]
 pub struct AppDirs {
@@ -75,6 +172,7 @@ impl AppDirs {
     /// time from the per-user ones, or the per-user ones. Call it once this
     /// process is the running copy, before the window opens.
     pub fn discover() -> Found {
+        let imported = Self::import_spotifast();
         let found = FOLDERS.discover(|copy, from| {
             // The copy starts with the sign-in it was made from, under
             // credential entries of its own.
@@ -82,6 +180,7 @@ impl AppDirs {
         });
         let dirs = found.dirs.map_or_else(Self::fallback, Self::from);
         let mut lines: Vec<_> = describe(&dirs, &found.mode).into_iter().collect();
+        lines.extend(imported);
         let portable = matches!(found.mode, fastframe_dirs::Mode::Portable { .. });
         if portable {
             // The per-user file may be an installed copy's, so it stays.
@@ -108,6 +207,34 @@ impl AppDirs {
         }
     }
 
+    /// The first start's copy of what Spotifast keeps, and what to log about
+    /// it. A copy that fails only means starting with nothing.
+    fn import_spotifast() -> Option<(log::Level, String)> {
+        let own = Self::from(FOLDERS.installed()?);
+        let from = match std::env::var_os(IMPORT_FROM) {
+            Some(folder) => fastframe_dirs::Dirs::inside(Path::new(&folder)),
+            None => SPOTIFAST.installed()?,
+        };
+        let from = Self::from(from);
+        match import(&own, &from) {
+            Ok(false) => None,
+            Ok(true) => Some((
+                log::Level::Info,
+                format!(
+                    "started from Spotifast's settings in {}",
+                    from.config.display()
+                ),
+            )),
+            Err(error) => Some((
+                log::Level::Warn,
+                format!(
+                    "unable to copy Spotifast's settings from {}: {error}",
+                    from.config.display()
+                ),
+            )),
+        }
+    }
+
     /// The per-user folders, which an installed copy uses whether or not
     /// this copy is portable.
     pub fn installed() -> Self {
@@ -125,9 +252,9 @@ impl AppDirs {
     fn fallback() -> Self {
         let fallback = std::env::current_dir().unwrap_or_default();
         Self {
-            config: fallback.join("spotifast-config"),
-            state: fallback.join("spotifast-state"),
-            cache: fallback.join("spotifast-cache"),
+            config: fallback.join("mcloudfast-config"),
+            state: fallback.join("mcloudfast-state"),
+            cache: fallback.join("mcloudfast-cache"),
         }
     }
 
@@ -299,9 +426,9 @@ fn account_file_name(account_id: &str) -> String {
 }
 
 /// What eframe remembers about the main window, in the folder it picks
-/// itself, which on Windows is `%APPDATA%\spotifast\data`.
+/// itself, which on Windows is `%APPDATA%\mcloudfast\data`.
 pub fn installed_window_file() -> Option<PathBuf> {
-    eframe::storage_dir("spotifast").map(|dir| dir.join("app.ron"))
+    eframe::storage_dir(crate::brand::SLUG).map(|dir| dir.join("app.ron"))
 }
 
 /// Gives a portable copy that has no window file yet a copy of `from`, so
@@ -433,7 +560,7 @@ mod tests {
     fn the_log_says_which_folders_a_portable_copy_uses_and_why() {
         let installed = AppDirs::from(fastframe_dirs::Dirs::inside(Path::new("/user")));
         assert!(describe(&installed, &fastframe_dirs::Mode::Installed).is_none());
-        let folder = PathBuf::from("/usb/Spotifast/spotifast-data");
+        let folder = PathBuf::from("/usb/mcloudfast/mcloudfast-data");
         let portable = AppDirs::from(fastframe_dirs::Dirs::inside(&folder));
         let (level, line) = describe(
             &portable,
@@ -445,7 +572,7 @@ mod tests {
         .unwrap();
         assert_eq!(level, log::Level::Info);
         assert!(
-            line.contains("spotifast-data") && line.contains("/user"),
+            line.contains("mcloudfast-data") && line.contains("/user"),
             "{line}"
         );
         let (level, line) = describe(
@@ -463,11 +590,12 @@ mod tests {
         );
     }
 
-    /// Installed copies, and every copy on Linux and macOS, keep the folders
-    /// they always had.
+    /// The folders are this app's own, so Spotifast can be installed beside
+    /// it, and they never move: the settings and sign-in are in them.
     #[test]
-    fn the_per_user_folders_are_the_ones_spotifast_always_used() {
-        let Some(project) = directories::ProjectDirs::from("me", "paolino", "spotifast") else {
+    fn the_per_user_folders_are_this_apps_own() {
+        let Some(project) = directories::ProjectDirs::from("io.github", "mcloudHQ", "mcloudfast")
+        else {
             return;
         };
         let dirs = AppDirs::installed();
@@ -477,5 +605,115 @@ mod tests {
             project.state_dir().unwrap_or(project.data_local_dir())
         );
         assert_eq!(dirs.cache, project.cache_dir());
+        let spotifast = AppDirs::from(SPOTIFAST.installed().unwrap());
+        assert_ne!(dirs.config, spotifast.config);
+        assert_ne!(dirs.state, spotifast.state);
+    }
+
+    fn app_dirs(root: &Path) -> AppDirs {
+        AppDirs::from(fastframe_dirs::Dirs::inside(root))
+    }
+
+    fn write(path: &Path, text: &str) {
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, text).unwrap();
+    }
+
+    #[test]
+    fn a_first_start_copies_spotifasts_settings() {
+        let root = folder("import");
+        let (spotifast, own) = (
+            app_dirs(&root.join("spotifast")),
+            app_dirs(&root.join("own")),
+        );
+        write(&spotifast.settings_file(), "theirs");
+        write(&spotifast.skins_dir().join("a").join("main.bmp"), "skin");
+        write(&spotifast.history_file(), "history");
+        write(&spotifast.state.join("instance"), "locked");
+        write(&spotifast.log_file(), "log");
+        write(&spotifast.state.join("soloist").join("soloist.pid"), "1");
+        write(&spotifast.personal_web_token_file(), "token");
+        // The app takes its single-instance lock before it looks for them.
+        write(&own.state.join("instance").join("instance.lock"), "ours");
+
+        assert!(import(&own, &spotifast).unwrap());
+
+        let read = |path: PathBuf| std::fs::read_to_string(path).unwrap();
+        assert_eq!(read(own.settings_file()), "theirs");
+        assert_eq!(read(own.skins_dir().join("a").join("main.bmp")), "skin");
+        assert_eq!(read(own.history_file()), "history");
+        assert_eq!(
+            read(own.state.join("instance").join("instance.lock")),
+            "ours"
+        );
+        assert!(!own.state.with_file_name("state.partial").exists());
+        assert!(!own.log_file().exists());
+        assert!(!own.state.join("soloist").exists());
+        assert!(!own.personal_web_token_file().exists());
+        // What it saved is found under Spotifast's profile, and kept under one
+        // of this app's own.
+        assert!(own.state.join("credential-profile").exists());
+        assert!(own.state.join("credential-profile-source").exists());
+        assert!(!spotifast.state.join("credential-profile").exists());
+        assert!(spotifast.history_file().exists());
+
+        // Later starts leave what was chosen since alone.
+        write(&own.settings_file(), "ours");
+        assert!(!import(&own, &spotifast).unwrap());
+        assert_eq!(read(own.settings_file()), "ours");
+        std::fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn an_interrupted_copy_is_made_again() {
+        let root = folder("import-again");
+        let (spotifast, own) = (
+            app_dirs(&root.join("spotifast")),
+            app_dirs(&root.join("own")),
+        );
+        write(&spotifast.settings_file(), "theirs");
+        write(&spotifast.history_file(), "history");
+        write(
+            &own.config.with_file_name("config.partial").join("half"),
+            "",
+        );
+        write(&own.state.join("credential-profile"), "own");
+
+        assert!(import(&own, &spotifast).unwrap());
+
+        assert!(own.settings_file().exists());
+        assert!(!own.config.join("half").exists());
+        assert!(own.history_file().exists());
+        let profile = std::fs::read_to_string(own.state.join("credential-profile"));
+        assert_eq!(profile.unwrap(), "own", "what is there already stays");
+        std::fs::remove_dir_all(root).unwrap();
+    }
+
+    /// macOS keeps the settings and the state in one folder.
+    #[test]
+    fn settings_and_state_in_one_folder_are_copied_once() {
+        let root = folder("import-one");
+        let one = |name: &str| AppDirs {
+            config: root.join(name),
+            state: root.join(name),
+            cache: root.join(name).join("cache"),
+        };
+        let (spotifast, own) = (one("spotifast"), one("own"));
+        write(&spotifast.settings_file(), "theirs");
+        write(&spotifast.history_file(), "history");
+
+        assert!(import(&own, &spotifast).unwrap());
+
+        assert!(own.settings_file().exists() && own.history_file().exists());
+        assert!(own.state.join("credential-profile-source").exists());
+        std::fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn without_spotifast_a_first_start_copies_nothing() {
+        let root = folder("import-none");
+        let own = app_dirs(&root.join("own"));
+        assert!(!import(&own, &app_dirs(&root.join("spotifast"))).unwrap());
+        assert!(!own.config.exists());
     }
 }

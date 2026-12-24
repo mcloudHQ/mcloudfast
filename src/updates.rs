@@ -32,6 +32,11 @@ use std::sync::Mutex;
 /// The version this build is.
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 
+/// Whether the app looks for new versions of itself. Off in mcloudfast: the
+/// releases [`CONFIG`] knows are Spotifast's, and installing one would put
+/// Spotifast in this app's place. Running the installer again updates it.
+pub const ENABLED: bool = false;
+
 /// Where the release files are.
 const DOWNLOADS: &str = "https://github.com/crmne/spotifast/releases/download";
 

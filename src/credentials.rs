@@ -19,6 +19,8 @@ use sha2::{Digest, Sha256};
 
 use crate::{auth::StoredToken, paths::AppDirs};
 
+// Spotifast's, kept so a first start can read what it saved. Entries carry the
+// folder's profile too, so the two apps never share one.
 const SERVICE: &str = "rocks.spotifast.Spotifast";
 const TIMEOUT: Duration = Duration::from_secs(20);
 
@@ -743,6 +745,30 @@ pub fn adopt_profile(copy: &Path, source: &Path) -> std::io::Result<()> {
     fastframe_file::write(&copy.join(PROFILE_FILE), own)
 }
 
+/// Makes `state`, which [`adopt_profile`] gave another app's grants, leave
+/// that app's Web API ones alone. Spotify may replace a refresh token each time
+/// it is used, so of two apps on one grant the first to refresh it could sign
+/// the other out. The next sign-in saves a grant of its own as usual.
+pub fn leave_web_grants(state: &Path) -> std::io::Result<()> {
+    for slot in [Slot::Shared, Slot::Personal] {
+        let marker = Marker {
+            version: 1,
+            revoked: true,
+        };
+        fastframe_file::write_private(
+            &marker_path(state, slot),
+            serde_json::to_vec(&marker).map_err(std::io::Error::other)?,
+        )?;
+    }
+    Ok(())
+}
+
+fn marker_path(state: &Path, slot: Slot) -> PathBuf {
+    state
+        .join("credential-storage")
+        .join(format!("{}.json", slot.name()))
+}
+
 type Job = Box<dyn FnOnce(&mut dyn ProtectedStore) + Send>;
 
 struct Inner {
@@ -933,11 +959,7 @@ impl Store {
     }
 
     fn marker_path(&self, slot: Slot) -> PathBuf {
-        self.inner
-            .dirs
-            .state
-            .join("credential-storage")
-            .join(format!("{}.json", slot.name()))
+        marker_path(&self.inner.dirs.state, slot)
     }
 
     fn marker(&self, slot: Slot) -> Result<Option<Marker>, Error> {
@@ -1498,6 +1520,63 @@ mod tests {
             !fixture.dirs.state.join(PROFILE_FILE).exists(),
             "the installed state is left as it was"
         );
+    }
+
+    /// A folder started from Spotifast's takes over what it saved for
+    /// playback and not its Web API sign-in, and signs in on its own.
+    #[tokio::test]
+    async fn a_first_start_leaves_spotifasts_web_sign_in_alone() {
+        let spotifast = Fixture::new();
+        let theirs = web(SHARED_CLIENT);
+        let shared = spotifast.store.lease(Slot::Shared);
+        shared.save(theirs.clone()).await.unwrap();
+        let lease = spotifast.store.lease(Slot::Playback);
+        lease.save(playback()).await.unwrap();
+        let root = spotifast.dirs.state.parent().unwrap().join("own");
+        let own = AppDirs {
+            config: root.join("config"),
+            state: root.join("state"),
+            cache: root.join("cache"),
+        };
+        copy_tree(&spotifast.dirs.state, &own.state);
+        adopt_profile(&own.state, &spotifast.dirs.state).unwrap();
+        leave_web_grants(&own.state).unwrap();
+        let store = Store::with_backend(own, Box::new(Backend(spotifast.fake.clone())));
+        assert!(store.lease(Slot::Playback).load().await.unwrap().grant == Some(playback()));
+        assert!(
+            store
+                .lease(Slot::Shared)
+                .load()
+                .await
+                .unwrap()
+                .grant
+                .is_none()
+        );
+        assert!(
+            store
+                .lease(Slot::Personal)
+                .load()
+                .await
+                .unwrap()
+                .grant
+                .is_none()
+        );
+
+        let ours = web("another-client");
+        store.invalidate(Slot::Personal);
+        store
+            .lease(Slot::Personal)
+            .save(ours.clone())
+            .await
+            .unwrap();
+        assert!(store.lease(Slot::Personal).load().await.unwrap().grant == Some(ours));
+        let kept = spotifast
+            .restart()
+            .lease(Slot::Shared)
+            .load()
+            .await
+            .unwrap();
+        assert!(kept.grant == Some(theirs));
     }
 
     /// An adoption that could not save is tried again at the next start.

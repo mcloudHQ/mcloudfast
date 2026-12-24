@@ -24,6 +24,46 @@ it draws on the GPU, so it starts quickly and stays light.
 - MilkDrop visualizer and Winamp skins
 - Built-in playback through librespot, or Spotify's own engine through Soloist
 
+## Install
+
+You need Spotify Premium.
+
+**Windows:** open PowerShell and run:
+
+```powershell
+iwr -useb https://raw.githubusercontent.com/mcloudHQ/mcloudfast/main/install.ps1 | iex
+```
+
+It installs mcloudfast for your user, adds it to the Start menu and opens it.
+Run the same command again to update.
+
+If you already use Spotifast, mcloudfast starts with a copy of its settings
+and your Client ID, so you only press **Sign in** once. Spotifast stays
+installed, signed in and unchanged.
+
+To uninstall:
+
+```powershell
+& ([scriptblock]::Create((iwr -useb https://raw.githubusercontent.com/mcloudHQ/mcloudfast/main/install.ps1))) -Uninstall
+```
+
+**macOS and Linux:** build it yourself for now.
+
+## Sign in
+
+Spotify asks everyone to register the app once. It takes about two minutes.
+
+1. Create an app in the [Spotify Developer Dashboard](https://developer.spotify.com/dashboard).
+2. Add `http://127.0.0.1:8989/login` as its Redirect URI and tick **Web API**.
+3. Open mcloudfast, paste the Client ID and sign in from your browser.
+
+## If a song does not play
+
+Spotify refuses the built-in player on some accounts, and mcloudfast then says
+"Spotify won't let this computer play this song right now". Reinstalling does
+not help. Open **Settings > Spotify Soloist** and follow the steps: it plays
+through Spotify's own player on your computer instead.
+
 ## Build
 
 You need [Rust](https://rustup.rs/). The repository pins the toolchain. For
@@ -47,11 +87,15 @@ To look around without a Spotify account:
 cargo run --features demo -- --demo --demo-show mcloud
 ```
 
-## Sign in
+## Files
 
-1. Create an app in the [Spotify Developer Dashboard](https://developer.spotify.com/dashboard).
-2. Add `http://127.0.0.1:8989/login` as its Redirect URI.
-3. Open mcloudfast, paste the Client ID and sign in from your browser.
+| | Windows | Linux | macOS |
+| --- | --- | --- | --- |
+| Settings | `%APPDATA%\mcloudHQ\mcloudfast` | `~/.config/mcloudfast` | `~/Library/Application Support/io.github.mcloudHQ.mcloudfast` |
+| Session, history and cache | `%LOCALAPPDATA%\mcloudHQ\mcloudfast` | `~/.local/state/mcloudfast`, `~/.cache/mcloudfast` | the same folder, `~/Library/Caches/io.github.mcloudHQ.mcloudfast` |
+
+mcloudfast has no telemetry and does not check for updates by itself.
+Upstream's pages under `docs/` describe Spotifast and use its folder names.
 
 ## Credits
 
