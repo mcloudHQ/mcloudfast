@@ -33,52 +33,32 @@ Appearance → Interface style**.
   betiklerini dener ve taslak sürüm oluşturur. Beta adı `-beta.N` olmalı.
   `v*` etiketi atma, upstream'in `release.yml` dosyasını çalıştırır.
 
-## İlk beta: yayına kalanlar (24 Aralık 2026)
+## İlk beta yayında (24 Aralık 2026)
 
-macOS paketini GitHub sonradan derledi. `mcloudfast-v0.18.0-beta.1` taslağı
-dört paketiyle hazır, henüz yayınlanmadı. Etiket doğru commit'te (`ef0b24dd`).
-Mac'te elle derlemeye gerek yok.
-
-Taslaktaki macOS paketiyle Mac'te denenenler:
-- [x] Uygulama açılıyor, "hasarlı" ya da "geliştirici doğrulanamadı" uyarısı yok
-- [x] Spotifast'in ayarları gelmiş, Spotifast'in dosyaları değişmemiş
-- [x] Giriş yapılıyor, kapatıp açınca oturum duruyor
-- [x] Uygulama açıkken aynı komut güncelliyor
-- [x] Ana sayfa ve albüm sayfası açık temada düzgün
-- [x] Cihaz menüsünden "Set up playback here" onayı; ses hoparlörden açıldı
-- [x] Ses duyuluyor (kullanıcı doğruladı)
-- [ ] Medya tuşları
-- [ ] Koyu tema ve sözler
-- [ ] Spotifast'in hâlâ açıldığı, `sh install.sh --uninstall`
+`mcloudfast-v0.18.0-beta.1` herkese açık. macOS paketi bir Mac'te gerçek hesapla
+denendi: kurulum, giriş, ses, uygulama açıkken güncelleme ve kaldırma çalışıyor,
+Spotifast'e dokunulmuyor. Mac'te medya tuşları, koyu tema ve sözler henüz
+denenmedi.
 
 **Keychain şifresi.** Paket Apple sertifikasıyla imzalı değil, macOS her yeni
-sürümü farklı bir uygulama sayıyor. Bu yüzden her güncellemeden sonraki ilk
-açılışta Mac şifresi soruluyor (farklı bir derleme kurularak görüldü). Betayı
-imzasız çıkarmaya karar verildi, README ve sürüm notu bunu anlatıyor. İleride
-istenirse `packaging/macos/bundle.sh` `CODESIGN_IDENTITY` ile Developer ID
-imzasını destekliyor. Bunun şifre sorusunu bitirdiği denenmedi.
+sürümü farklı bir uygulama sayıyor. Bu yüzden güncellemeden sonraki ilk açılışta
+Mac şifresi soruluyor. İmzasız çıkarmaya bilerek karar verildi, README bunu
+anlatıyor. İleride istenirse `packaging/macos/bundle.sh`, `CODESIGN_IDENTITY` ile
+Developer ID imzasını destekliyor. Bunun soruyu bitirdiği denenmedi.
 
 **Spotify özel sorguları reddediyor.** 24 Aralık'ta `api-partner.spotify.com`
-(Pathfinder) isteklerinin hepsi `403 Client/request not allowed` döndü. Kasım'da
-aynı hesapla çalışıyordu, token kodumuz o günden beri aynı. Etkilenenler: Browse
+(Pathfinder) istekleri `403 Client/request not allowed` döndü. Kasım'da aynı
+hesapla çalışıyordu, token kodumuz o günden beri aynı. Etkilenenler: Browse
 resimleri, dinlenme sayıları, sanatçı başlık görseli ve ona bağlı bölümler,
 yakında çıkacak albümler. New releases ve Made for you yedeğe düşüyor. Resmi
-istemciyi taklit ederek aşma, Spotify'ın kararı açık. Düzelirse
-kendiliğinden geri gelir. Yapılacak iş: 403'ü günlüğe durum koduyla yazmak ve bu
-cevaptan sonra Browse'u 20 saniyede bir yeniden sormayı bırakmak.
+istemciyi taklit ederek aşma, Spotify'ın kararı açık. Engel kalkarsa
+kendiliğinden geri gelir.
 
-**Yayınlama** (bu andan sonra herkes indirebilir). Önce README `main`'de
-olmalı, sürüm notu ona bağlantı veriyor. Taslağın notu boş, komut onu da ekler:
-
-```sh
-gh release edit mcloudfast-v0.18.0-beta.1 --repo mcloudHQ/mcloudfast --draft=false --prerelease \
-  --notes-file packaging/release-notes/mcloudfast-v0.18.0-beta.1.md
-```
-
-Sonra README'deki kurulum komutunu bir kez gerçekten çalıştır ve bu bölümü sil.
-
-**Sonraki sürüme:** ilk açılışta Spotifast'in `spotifast.previous.log` dosyası
-da kopyalanıyor. `src/paths.rs` içindeki `NOT_COPIED` onu saymıyor.
+**Sonraki sürüme:**
+- 403'ü günlüğe durum koduyla yaz ve bu cevaptan sonra Browse'u 20 saniyede bir
+  yeniden sorma.
+- İlk açılışta Spotifast'in `spotifast.previous.log` dosyası da kopyalanıyor,
+  `src/paths.rs` içindeki `NOT_COPIED` onu saymıyor.
 
 ## Repo
 
