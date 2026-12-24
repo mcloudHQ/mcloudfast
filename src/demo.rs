@@ -4835,13 +4835,12 @@ mod tests {
         }
         // Installing an update is always asked for, so Settings offers no
         // switch for it.
-        for title in ["Update automatically"] {
-            let text = settings_text(&ctx, &mut app, title);
-            assert!(
-                text.iter().filter(|label| *label == title).count() <= 1,
-                "{title}: {text:?}"
-            );
-        }
+        let title = "Update automatically";
+        let text = settings_text(&ctx, &mut app, title);
+        assert!(
+            text.iter().filter(|label| *label == title).count() <= 1,
+            "{title}: {text:?}"
+        );
         // fastframe-audio is the only output: Settings has no backend row.
         for query in ["Rodio", "ALSA", "PulseAudio"] {
             let text = settings_text(&ctx, &mut app, query);
