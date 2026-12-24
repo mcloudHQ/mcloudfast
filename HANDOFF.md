@@ -33,77 +33,52 @@ Appearance → Interface style**.
   betiklerini dener ve taslak sürüm oluşturur. Beta adı `-beta.N` olmalı.
   `v*` etiketi atma, upstream'in `release.yml` dosyasını çalıştırır.
 
-## Mac'te yapılacaklar: ilk beta (24 Aralık 2026)
+## İlk beta: yayına kalanlar (24 Aralık 2026)
 
-GitHub'da boş Mac makinesi bulunamadığı için `mcloudfast-v0.18.0-beta.1`
-yayınlanamadı. Windows ve Linux paketleri hazır, eksik olan macOS paketi.
-Etiket doğru commit'te (`ef0b24dd`), taşımaya gerek yok.
+macOS paketini GitHub sonradan derledi. `mcloudfast-v0.18.0-beta.1` taslağı
+dört paketiyle hazır, henüz yayınlanmadı. Etiket doğru commit'te (`ef0b24dd`).
+Mac'te elle derlemeye gerek yok.
 
-**0. Önce bak, belki GitHub bitirmiştir.** Taslak sürüm görünüyorsa 1. adımdan
-sonra 3. adımın sonundaki yayın komutuna geç.
+Taslaktaki macOS paketiyle Mac'te denenenler:
+- [x] Uygulama açılıyor, "hasarlı" ya da "geliştirici doğrulanamadı" uyarısı yok
+- [x] Spotifast'in ayarları gelmiş, Spotifast'in dosyaları değişmemiş
+- [x] Giriş yapılıyor, kapatıp açınca oturum duruyor
+- [x] Uygulama açıkken aynı komut güncelliyor
+- [x] Ana sayfa ve albüm sayfası açık temada düzgün
+- [x] Cihaz menüsünden "Set up playback here" onayı; ses hoparlörden açıldı
+- [x] Ses duyuluyor (kullanıcı doğruladı)
+- [ ] Medya tuşları
+- [ ] Koyu tema ve sözler
+- [ ] Spotifast'in hâlâ açıldığı, `sh install.sh --uninstall`
 
-```sh
-gh auth status
-gh release list --repo mcloudHQ/mcloudfast
-```
+**Keychain şifresi.** Paket Apple sertifikasıyla imzalı değil, macOS her yeni
+sürümü farklı bir uygulama sayıyor. Bu yüzden her güncellemeden sonraki ilk
+açılışta Mac şifresi soruluyor (farklı bir derleme kurularak görüldü). Betayı
+imzasız çıkarmaya karar verildi, README ve sürüm notu bunu anlatıyor. İleride
+istenirse `packaging/macos/bundle.sh` `CODESIGN_IDENTITY` ile Developer ID
+imzasını destekliyor. Bunun şifre sorusunu bitirdiği denenmedi.
 
-**1. Derlemeden dene.** 24 Aralık gecesinin deneme paketi aynı uygulama kodudur.
-Repo Mac'te zaten varsa klonlama, içinde `git pull --ff-only --tags` çalıştır:
+**Spotify özel sorguları reddediyor.** 24 Aralık'ta `api-partner.spotify.com`
+(Pathfinder) isteklerinin hepsi `403 Client/request not allowed` döndü. Kasım'da
+aynı hesapla çalışıyordu, token kodumuz o günden beri aynı. Etkilenenler: Browse
+resimleri, dinlenme sayıları, sanatçı başlık görseli ve ona bağlı bölümler,
+yakında çıkacak albümler. New releases ve Made for you yedeğe düşüyor. Resmi
+istemciyi taklit ederek aşma, Spotify'ın kararı açık. Düzelirse
+kendiliğinden geri gelir. Yapılacak iş: 403'ü günlüğe durum koduyla yazmak ve bu
+cevaptan sonra Browse'u 20 saniyede bir yeniden sormayı bırakmak.
 
-```sh
-git clone https://github.com/mcloudHQ/mcloudfast.git && cd mcloudfast
-gh run download 51473816381 -n macos-universal -D target/trial
-MCLOUDFAST_ARCHIVE=target/trial/mcloudfast-macos-universal.tar.gz sh install.sh
-```
-
-Bakılacaklar:
-- [ ] Uygulama açılıyor, macOS "hasarlı" ya da "geliştirici doğrulanamadı" demiyor
-- [ ] Spotifast'in ayarları gelmiş, Spotifast hâlâ açılıyor ve oturumu duruyor
-- [ ] Giriş yapılıyor, kapatıp açınca oturum duruyor, sürekli şifre sorulmuyor
-- [ ] Şarkı çalıyor (çalmazsa Ayarlar → Spotify Soloist), medya tuşları çalışıyor
-- [ ] Cam player, açık ve koyu tema, sözler düzgün görünüyor
-- [ ] Aynı komut uygulama açıkken de güncelliyor, `sh install.sh --uninstall` kaldırıyor
-
-**2. Yayın paketini Mac'te derle.** Deneme paketi yayına konmaz: beta olduğunu
-bilmez, sonraki betaları haber vermez.
-
-```sh
-git checkout mcloudfast-v0.18.0-beta.1
-export MCLOUDFAST_RELEASE=0.18.0-beta.1
-rustup target add aarch64-apple-darwin x86_64-apple-darwin
-cargo build --release --locked --target aarch64-apple-darwin
-cargo build --release --locked --target x86_64-apple-darwin
-mkdir -p target/dist target/files
-lipo -create -output target/mcloudfast \
-  target/aarch64-apple-darwin/release/spotifast \
-  target/x86_64-apple-darwin/release/spotifast
-bash packaging/macos/bundle.sh target/mcloudfast target/dist/mcloudfast.app "$MCLOUDFAST_RELEASE"
-tar -czf target/files/mcloudfast-macos-universal.tar.gz -C target/dist mcloudfast.app
-MCLOUDFAST_ARCHIVE=target/files/mcloudfast-macos-universal.tar.gz sh install.sh
-```
-
-**3. Diğer paketleri indir, taslağı oluştur, sonra yayınla.**
+**Yayınlama** (bu andan sonra herkes indirebilir). Önce README `main`'de
+olmalı, sürüm notu ona bağlantı veriyor. Taslağın notu boş, komut onu da ekler:
 
 ```sh
-git checkout main
-for name in windows-x64 linux-x64 linux-arm64; do
-  gh run download 51562713979 -n "$name" -D target/files
-done
-ls target/files   # dört dosya olmalı
-gh release create mcloudfast-v0.18.0-beta.1 target/files/* --draft --prerelease --verify-tag \
-  --title "mcloudfast 0.18.0-beta.1" \
-  --notes-file packaging/release-notes/mcloudfast-v0.18.0-beta.1.md
-```
-
-Taslağa bakıp yayınla (bu andan sonra herkes indirebilir). Taslağı GitHub
-oluşturduysa notu boştur, bu komut onu da ekler:
-
-```sh
-gh release edit mcloudfast-v0.18.0-beta.1 --draft=false --prerelease \
+gh release edit mcloudfast-v0.18.0-beta.1 --repo mcloudHQ/mcloudfast --draft=false --prerelease \
   --notes-file packaging/release-notes/mcloudfast-v0.18.0-beta.1.md
 ```
 
 Sonra README'deki kurulum komutunu bir kez gerçekten çalıştır ve bu bölümü sil.
+
+**Sonraki sürüme:** ilk açılışta Spotifast'in `spotifast.previous.log` dosyası
+da kopyalanıyor. `src/paths.rs` içindeki `NOT_COPIED` onu saymıyor.
 
 ## Repo
 

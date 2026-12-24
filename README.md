@@ -53,13 +53,20 @@ with glibc 2.39 or newer, such as Ubuntu 24.04. The macOS and Linux versions
 have had little testing so far, so reports from there are especially welcome.
 
 If you already use Spotifast, mcloudfast starts with a copy of its settings
-and your Client ID, so you only press **Sign in** once. Spotifast stays
-installed, signed in and unchanged.
+and your Client ID, so you only press **Sign in**. On macOS you also
+[set up playback](#sign-in) again. Spotifast stays installed, signed in and
+unchanged.
 
 ### Update
 
 mcloudfast tells you when there is a new version. Press **Update**, or run the
 same command again. Your settings and sign-in stay.
+
+**On macOS**, the first start after an update asks for your Mac's password,
+to let mcloudfast use its sign-in in your Keychain. Enter it and press
+**Always Allow**. macOS asks because the app is not signed with an Apple
+certificate, so every new version looks like a different app to it. If you
+press **Deny**, you may have to sign in again.
 
 ### Uninstall
 
@@ -82,6 +89,10 @@ Spotify asks everyone to register the app once. It takes about two minutes.
 1. Create an app in the [Spotify Developer Dashboard](https://developer.spotify.com/dashboard).
 2. Add `http://127.0.0.1:8989/login` as its Redirect URI and tick **Web API**.
 3. Open mcloudfast, paste the Client ID and sign in from your browser.
+4. To play on this computer, press the devices button in the player, choose
+   **Set up playback here** and approve it in your browser. Without this step
+   mcloudfast only controls your other devices, and parts of the artist pages
+   stay empty.
 
 ## If a song does not play
 
