@@ -28,6 +28,7 @@ src/ui/mcloud/sidebar.rs
 src/ui/mcloud/topbar.rs
 src/ui/mod.rs
 src/ui/new_releases.rs
+src/ui/palette.rs
 src/ui/player_bar.rs
 src/ui/prerelease.rs
 src/ui/queue.rs

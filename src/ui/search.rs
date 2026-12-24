@@ -508,6 +508,7 @@ fn songs(app: &mut App, ui: &mut egui::Ui, results: &SearchResults, limit: usize
                 show_album: limit == usize::MAX,
                 added_at: None,
                 added_by: None,
+                added_by_id: None,
                 show_added_by: false,
                 show_plays: false,
                 compact: limit != usize::MAX,
@@ -577,6 +578,7 @@ fn shelf_artists(app: &mut App, ui: &mut egui::Ui, results: &SearchResults) {
     widgets::shelf(
         ui,
         &palette,
+        app.locale,
         "search-artists",
         &gettext(app.locale, "Artists"),
         |ui| {
@@ -619,6 +621,13 @@ pub(in crate::ui) fn album_card(
         subtitle.trim_start_matches(" • "),
         widgets::CardCover::square(playing_here).sized(art),
     );
+    widgets::set_album_drag(
+        ui.ctx(),
+        &card.response,
+        &album.uri,
+        &album.name,
+        pick_image(&album.images, card_art),
+    );
     if card.play {
         if context_here {
             app.actions.push(Action::TogglePlay);
@@ -652,6 +661,7 @@ fn shelf_albums(app: &mut App, ui: &mut egui::Ui, results: &SearchResults) {
     widgets::shelf(
         ui,
         &palette,
+        app.locale,
         "search-albums",
         &gettext(app.locale, "Albums"),
         |ui| {
@@ -735,6 +745,7 @@ fn shelf_playlists(app: &mut App, ui: &mut egui::Ui, results: &SearchResults) {
     widgets::shelf(
         ui,
         &palette,
+        app.locale,
         "search-playlists",
         &gettext(app.locale, "Playlists"),
         |ui| {
@@ -792,6 +803,7 @@ fn shelf_shows(app: &mut App, ui: &mut egui::Ui, results: &SearchResults) {
     widgets::shelf(
         ui,
         &palette,
+        app.locale,
         "search-shows",
         &gettext(app.locale, "Podcasts"),
         |ui| {

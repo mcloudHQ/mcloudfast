@@ -505,6 +505,7 @@ fn cover_card(app: &mut App, ui: &mut egui::Ui, entry: &Entry, cell: Rect, side:
             crate::model::DragAlbum {
                 uri: entry.uri.clone(),
                 title: entry.name.clone(),
+                image: entry.image.clone(),
             },
         );
     }

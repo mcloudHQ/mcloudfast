@@ -902,10 +902,13 @@ fn playlists(app: &mut App, ui: &mut egui::Ui, page: &Page, sticky_heading_y: &m
                         ))
                 {
                     if let Some(album) = response.dnd_release_payload::<crate::model::DragAlbum>() {
-                        app.actions.push(Action::AddAlbumToPlaylist {
-                            album_uri: album.uri.clone(),
-                            playlist_id: playlist.id.clone(),
-                            playlist_name: playlist.name.clone(),
+                        app.actions.push(Action::AddAlbumToTarget {
+                            album: album.as_ref().clone(),
+                            target: crate::model::AlbumAddTarget::Playlist {
+                                id: playlist.id.clone(),
+                                name: playlist.name.clone(),
+                                position: None,
+                            },
                         });
                     }
                     if response.contains_pointer() {

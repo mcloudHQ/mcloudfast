@@ -46,25 +46,20 @@ Mac şifresi soruluyor. İmzasız çıkarmaya bilerek karar verildi, README bunu
 anlatıyor. İleride istenirse `packaging/macos/bundle.sh`, `CODESIGN_IDENTITY` ile
 Developer ID imzasını destekliyor. Bunun soruyu bitirdiği denenmedi.
 
-**Spotify özel sorguları reddediyor.** 24 Aralık'ta `api-partner.spotify.com`
-(Pathfinder) istekleri `403 Client/request not allowed` döndü. Kasım'da aynı
-hesapla çalışıyordu, token kodumuz o günden beri aynı. Etkilenenler: Browse
-resimleri, dinlenme sayıları, sanatçı başlık görseli ve ona bağlı bölümler,
-yakında çıkacak albümler. New releases ve Made for you yedeğe düşüyor. Resmi
-istemciyi taklit ederek aşma, Spotify'ın kararı açık. Engel kalkarsa
-kendiliğinden geri gelir.
-
-**Sonraki sürüme:**
-- 403'ü günlüğe durum koduyla yaz ve bu cevaptan sonra Browse'u 20 saniyede bir
-  yeniden sorma.
-- İlk açılışta Spotifast'in `spotifast.previous.log` dosyası da kopyalanıyor,
-  `src/paths.rs` içindeki `NOT_COPIED` onu saymıyor.
+**Spotify `mcloudfast/` adını reddediyor.** `api-partner.spotify.com` (Pathfinder)
+istekleri `403 Client/request not allowed` dönüyor. 24 Aralık'ta aynı oturum ve
+aynı `browseAll` isteğiyle ölçüldü: `User-Agent: mcloudfast/0.18.0` 403,
+`Spotifast/0.18.0` ve `Spotifast/0.17.1` 200. Yani isim değişince (`12c9c98`)
+bozuldu. Etkilenenler: Browse resimleri, dinlenme sayıları, sanatçı başlık
+görseli ve ona bağlı bölümler, yakında çıkacak albümler. New releases ve Made for
+you yedeğe düşüyor. Hangi adın gönderileceği (`src/http.rs`, `user_agent`) karar
+bekliyor. 403'ten sonra Browse oturum başına bir kez soruluyor.
 
 ## Repo
 
 - `origin`: github.com/f0rknturkoglu/mcloudfast, artık github.com/mcloudHQ/mcloudfast
   adresine yönleniyor. Çalışma branch'i `main`.
-- `upstream`: crmne/spotifast. Taban şu an **v0.18.0**. Geçmiş tek bir başlangıç
+- `upstream`: crmne/spotifast. Taban şu an **0.18.1-beta.3** (`89a7c12e`, etiketi yok). Geçmiş tek bir başlangıç
   commit'ine sıkıştırıldığı için güncelleme `git merge` ile değil, yama olarak
   gelir (bkz. "Upstream güncellemesi").
 - Yerelde `backup/full-history` ve `backup/upstream-main` yedek branch'leri var.
@@ -81,7 +76,28 @@ kendiliğinden geri gelir.
    gelmeyebilir, onları elle aktar.
 5. `#~` ile başlayan eski kayıtları temizle, script'i yeniden çalıştır.
 
-Son taban: 0.17.1 → 0.18.0. Bir sonraki yamanın eski tabanı `v0.18.0`.
+Son taban: 0.18.0 → 0.18.1-beta.3. Bir sonraki yamanın eski tabanı `89a7c12e`.
+Bu bir ön sürüm; Spotifast 0.18.1 çıkınca oradan devam et.
+
+0.18.1-beta.3 ile gelenler ve bizdeki karşılıkları:
+
+- **Albüm sürükleme:** Bizimki silindi, upstream'in `AddAlbumToTarget` eylemi
+  kullanılıyor.
+- **Sözler:** `Line.words` upstream'in, `Line.syllables` bizim. LRC'de ikincisi
+  birinciden üretiliyor (`timed_pieces`). mcloud kendi dolgusunu, Spotifast
+  görünümü `sung_galley`'i çiziyor.
+- **Raflar:** `shelf_cards` görünüme göre `mcloud_shelf_cards` ya da upstream'in
+  oklu rafını (`arrowed_shelf_cards`) seçer.
+- **Cmd+K paleti, uyku zamanlayıcısı:** mcloud'da da çalışıyor.
+- **Diller:** Endonezce ve Vietnamca ile 18 oldu. `.po` dosyalarını `msgcat` ile
+  varsayılan genişlikte yaz: `--no-wrap` ile yazılınca `tests/localization.rs`
+  bir kayıt fazla sayıyor.
+- **Bu Mac'te upstream'de de kalan iki test:**
+  `the_top_bar_never_overlaps_at_the_minimum_a_narrow_monitor_allows` ve
+  `a_discography_category_keeps_the_page_scrolled_while_it_loads`.
+
+Cargo sürümü bilerek `0.18.1`: yayın iş akışı ve `src/releases.rs` yalnızca
+`X` ya da `X-beta.N` tanır. Sonraki betanın adı `mcloudfast-v0.18.1-beta.1`.
 
 0.18.0 ile Spotifast'in menüleri ve şarkı tablosu fastframe-ui bileşenlerine
 geçti. mcloud'un karşılıkları:
@@ -139,7 +155,7 @@ Spotifast'te kancaların olduğu yerler:
 
 - Ölçüleri tahminle değil, mcloud'un `user.css` ve `theme.js` dosyalarından al.
   mcloud reposu her seferinde yeniden klonlanabilir.
-- Yeni her kullanıcı metni **16 dilin hepsine** çevrilmeli
+- Yeni her kullanıcı metni **18 dilin hepsine** çevrilmeli
   (`tests/localization.rs` eksik çeviriye izin vermiyor).
   - Önce `src/ui/mcloud/*` dosyasını `assets/i18n/POTFILES` listesine ekle.
   - Sonra `.github/scripts/update-translations.sh` çalıştır ve boş kalan
@@ -198,7 +214,7 @@ Sağ panel ve tam ekran aynı yolu kullanıyor (`ui/lyrics.rs` → `mcloud::lyri
     boşluklarını kesintisiz geçiyor.
   - ara noktaları: `dot_state()` — 0.75→1.05→1 şişme, −0.12 em yükselme,
     dolumla birlikte 3 halkalı glow.
-  - yazarlar: son satırın altında `Written by {names}`, 16 dilde.
+  - yazarlar: son satırın altında `Written by {names}`, her dilde.
 - Tahmin modeli: kelimeler `karakter × 85 ms` tempoda dolar; satırın artan
   süresi **son kelimede tutulur** (nota tutma). Dar satırlarda kelimeler eşit
   sıkışır. Uzatılmış ünlü (`loooove`) daha ağır (`drawn_out()`).
@@ -244,7 +260,6 @@ Lyrics'te kalanlar:
 
 Yapılabilir, henüz yapılmadı:
 - Browse tür sayfası: kategori görselleri `browseAll` ile geliyor, tile tıklaması hâlâ aramaya gidiyor; Spotify'ın sayfası `browsePage` sorgusunda.
-- Uyku zamanlayıcısı: Spotify'ın menüsünde var, burada yok.
 
 Web API izin vermediği için yapılamayanlar:
 - Aramadaki "Featuring X" rafı (Spotify'ın editoryal listeleri).

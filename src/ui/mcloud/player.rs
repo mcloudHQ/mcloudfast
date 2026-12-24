@@ -916,6 +916,7 @@ fn display(
                 items: vec![item],
                 from: None,
                 source_playlist: None,
+                from_queue: false,
             },
         );
     }
@@ -991,6 +992,7 @@ fn display(
             crate::model::DragAlbum {
                 uri: format!("spotify:album:{id}"),
                 title: now.album_name.clone(),
+                image: now.art_url.clone(),
             },
         );
     }
