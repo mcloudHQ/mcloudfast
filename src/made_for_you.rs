@@ -216,21 +216,22 @@ async fn read_section(request: &Request<'_>, section: &str) -> Result<Vec<Playli
     let mut seen = HashSet::new();
     for page in 0..MAX_PAGES {
         let offset = page * PAGE_SIZE;
-        let response = request
-            .client
-            .post(ENDPOINT)
-            .bearer_auth(request.token)
-            .header("client-token", request.client_token)
-            .json(&query(
-                section,
-                request.country,
-                request.timezone,
-                request.context_token,
-                offset,
-            ))
-            .send()
-            .await
-            .map_err(|error| ApiError::Network(error.without_url().to_string()))?;
+        let response = crate::http::partner_post(
+            request.client,
+            ENDPOINT,
+            request.token,
+            request.client_token,
+        )
+        .json(&query(
+            section,
+            request.country,
+            request.timezone,
+            request.context_token,
+            offset,
+        ))
+        .send()
+        .await
+        .map_err(|error| ApiError::Network(error.without_url().to_string()))?;
         let status = response.status();
         if status == reqwest::StatusCode::TOO_MANY_REQUESTS {
             return Err(SectionError::RateLimited(

@@ -81,10 +81,7 @@ async fn read_feed(session: &Session, http: &Http) -> Result<Vec<Album>, ApiErro
         .client_token()
         .await
         .map_err(|_| session_error())?;
-    let response = client
-        .post(ENDPOINT)
-        .bearer_auth(&token.access_token)
-        .header("client-token", &client_token)
+    let response = crate::http::partner_post(&client, ENDPOINT, &token.access_token, &client_token)
         .json(&query())
         .send()
         .await

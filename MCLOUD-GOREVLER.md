@@ -21,9 +21,6 @@ yüzden artık dört durum var, ve bir maddenin durumu kanıta göre yazılır.
 
 ## Hemen yapılacak
 
-- [ ] Browse, dinlenme sayıları ve sanatçı başlıkları: Spotify `mcloudfast/` adına 403
-      veriyor (HANDOFF). Ad kararı bekliyor.
-
 Yeni işlerin hiçbiri henüz gerçek hesapla denenmedi. Bu tur önce gelir:
 
 - [ ] Gerçek hesapla gezinti: ana sayfa, arama, see-all, Daily Mix kapakları,
@@ -150,7 +147,7 @@ Yeni işlerin hiçbiri henüz gerçek hesapla denenmedi. Bu tur önce gelir:
 | 70 | Browse ölçüleri | Tamam |
 | 71 | What's New kartları (#128) | Doğrula |
 | 72 | What's New Music/Podcast seçimi | Kısmi: istek yalnız albüm alıyor, podcast değeri denenmeden eklenmedi |
-| 73 | Kategori görselleri | Kısmi: 24 Aralık'ta `mcloudfast/` adına 403 geldi, düz renk görünüyor (tıklama hâlâ aramaya gidiyor, tür sayfası yok) |
+| 73 | Kategori görselleri | Tamam: gerçek hesapta 72 kategori duotone geldi (tıklama hâlâ aramaya gidiyor, tür sayfası yok) |
 | 73b | Liked tür çipleri | Yapılamaz: Web API vermiyor |
 
 ## J. Sözler
@@ -206,8 +203,7 @@ Yeni işlerin hiçbiri henüz gerçek hesapla denenmedi. Bu tur önce gelir:
 
 ### Bizde zaten var
 
-Doğrula: kodda var, görüntüyle tek tek bakılmadı. Browse duotone şu an 403
-yüzünden görünmüyor.
+Doğrula: kodda var, görüntüyle tek tek bakılmadı.
 
 Albüm sayfasının altında player payı (#184, #185), kapak altındaki metin hizası
 (#163, #164), ana sayfa kapaklarının köşesi ve gölgesi (#176, #186), mix

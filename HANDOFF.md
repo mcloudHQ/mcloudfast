@@ -46,14 +46,14 @@ Mac şifresi soruluyor. İmzasız çıkarmaya bilerek karar verildi, README bunu
 anlatıyor. İleride istenirse `packaging/macos/bundle.sh`, `CODESIGN_IDENTITY` ile
 Developer ID imzasını destekliyor. Bunun soruyu bitirdiği denenmedi.
 
-**Spotify `mcloudfast/` adını reddediyor.** `api-partner.spotify.com` (Pathfinder)
-istekleri `403 Client/request not allowed` dönüyor. 24 Aralık'ta aynı oturum ve
-aynı `browseAll` isteğiyle ölçüldü: `User-Agent: mcloudfast/0.18.0` 403,
-`Spotifast/0.18.0` ve `Spotifast/0.17.1` 200. Yani isim değişince (`12c9c98`)
-bozuldu. Etkilenenler: Browse resimleri, dinlenme sayıları, sanatçı başlık
-görseli ve ona bağlı bölümler, yakında çıkacak albümler. New releases ve Made for
-you yedeğe düşüyor. Hangi adın gönderileceği (`src/http.rs`, `user_agent`) karar
-bekliyor. 403'ten sonra Browse oturum başına bir kez soruluyor.
+**Özel sorgular "Spotifast" adıyla gider.** `api-partner.spotify.com`
+(Pathfinder), aynı oturum ve aynı istekle `mcloudfast/` adına
+`403 Client/request not allowed`, `Spotifast/` adına 200 veriyor. İsim değişince
+(`12c9c98`) Browse resimleri, dinlenme sayıları ve sanatçı başlıkları bozulmuştu,
+yayındaki `0.18.0-beta.1` de böyle. Kullanıcının kararıyla yalnızca bu sorgular
+`Spotifast/<sürüm>` adını gönderiyor: hepsi `http::partner_post` ile başlamalı.
+Web API ve gerisi `mcloudfast/`. 24 Aralık'ta gerçek hesapla doğrulandı. Resmi
+Spotify istemcisinin adını gönderme.
 
 ## Repo
 

@@ -495,14 +495,11 @@ impl ApiClient {
             .as_ref()
             .map(|base| format!("{base}/partner"))
             .unwrap_or(endpoint);
-        let response = self
-            .http_client()?
-            .post(endpoint)
-            .bearer_auth(bearer)
-            .header("client-token", client_token)
-            .json(query)
-            .send()
-            .await?;
+        let response =
+            crate::http::partner_post(&self.http_client()?, endpoint, bearer, client_token)
+                .json(query)
+                .send()
+                .await?;
         let status = response.status();
         if status == StatusCode::TOO_MANY_REQUESTS {
             let seconds = response

@@ -194,7 +194,9 @@ requests only read; the one exception is pre-save on upcoming album pages,
 which writes only when the user presses the button. Requests to Spotify's
 client API go into librespot first: a pull request upstream, carried in
 Spotifast's librespot fork until a librespot release includes it. Pathfinder
-queries, which librespot does not make, stay in Spotifast. Spotify can change
+queries, which librespot does not make, stay in Spotifast. Spotify answers
+them by the app's name and refuses `mcloudfast`, so mcloudfast sends them, and
+nothing else, as Spotifast, the client it is built on. Spotify can change
 any of these without notice, so a feature that uses one falls back to the Web
 API where it has an answer, and otherwise leaves out what it could not read.
 

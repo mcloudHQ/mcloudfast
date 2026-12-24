@@ -163,9 +163,77 @@ fn user_agent() -> &'static str {
     concat!("mcloudfast/", env!("CARGO_PKG_VERSION"))
 }
 
+/// The name the private Pathfinder queries go out under: the client this one
+/// is built on. Spotify answers them with 403 "Client/request not allowed"
+/// for the same session under `mcloudfast/`. Nothing else uses it.
+const PARTNER_USER_AGENT: &str = concat!("Spotifast/", env!("CARGO_PKG_VERSION"));
+
+/// A Pathfinder query to `endpoint`, with the playback session's tokens. All
+/// of them start here, so none goes out under a name Spotify refuses.
+pub(crate) fn partner_post(
+    client: &reqwest::Client,
+    endpoint: impl reqwest::IntoUrl,
+    bearer: &str,
+    client_token: &str,
+) -> reqwest::RequestBuilder {
+    client
+        .post(endpoint)
+        .header(reqwest::header::USER_AGENT, PARTNER_USER_AGENT)
+        .bearer_auth(bearer)
+        .header("client-token", client_token)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// What the server reads, not what the request was built with: the
+    /// client's own name must not win over the one a query sets.
+    #[tokio::test]
+    async fn only_pathfinder_queries_go_out_under_spotifasts_name() {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let url = format!("http://{}/", listener.local_addr().unwrap());
+        let server = tokio::spawn(async move {
+            let mut names = Vec::new();
+            for _ in 0..2 {
+                let (mut stream, _) = listener.accept().await.unwrap();
+                let mut seen = Vec::new();
+                while !seen.windows(4).any(|end| end == b"\r\n\r\n") {
+                    let mut part = [0; 1024];
+                    let read = stream.read(&mut part).await.unwrap();
+                    assert!(read > 0, "the request ended early");
+                    seen.extend_from_slice(&part[..read]);
+                }
+                let answer = b"HTTP/1.1 200 OK\r\ncontent-length: 0\r\nconnection: close\r\n\r\n";
+                stream.write_all(answer).await.unwrap();
+                let head = String::from_utf8(seen).unwrap();
+                let agents: Vec<_> = head
+                    .lines()
+                    .filter_map(|line| line.split_once(": "))
+                    .filter(|(name, _)| name.eq_ignore_ascii_case("user-agent"))
+                    .map(|(_, value)| value.to_owned())
+                    .collect();
+                names.push(agents);
+            }
+            names
+        });
+        let client = build_client(&ProxyConfig::Off).unwrap();
+        client.get(&url).send().await.unwrap();
+        partner_post(&client, &url, "token", "client-token")
+            .send()
+            .await
+            .unwrap();
+        let version = env!("CARGO_PKG_VERSION");
+        assert_eq!(
+            server.await.unwrap(),
+            [
+                vec![format!("mcloudfast/{version}")],
+                vec![format!("Spotifast/{version}")]
+            ]
+        );
+    }
 
     #[test]
     fn invalid_proxy_configuration_never_falls_back_to_a_direct_client() {
