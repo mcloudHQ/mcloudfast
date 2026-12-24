@@ -113,6 +113,29 @@ To look around without a Spotify account:
 cargo run --features demo -- --demo --demo-show mcloud
 ```
 
+### Try it on a Mac
+
+This builds `mcloudfast.app` for your Mac and installs it the way the install
+command does. You need the Xcode command line tools and, for MilkDrop, CMake:
+
+```sh
+xcode-select --install
+brew install cmake
+```
+
+Then, in the repository:
+
+```sh
+cargo build --release --locked
+bash packaging/macos/bundle.sh target/release/spotifast target/dist/mcloudfast.app 0.18.0
+tar -czf target/mcloudfast-macos.tar.gz -C target/dist mcloudfast.app
+MCLOUDFAST_ARCHIVE=target/mcloudfast-macos.tar.gz sh install.sh
+```
+
+Check that it opens, signs in, plays a song and answers the media keys, and
+that Spotifast, if you have it, still works as before. `sh install.sh
+--uninstall` removes it again.
+
 ## Files
 
 | | Windows | Linux | macOS |
