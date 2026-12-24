@@ -2012,8 +2012,14 @@ fn table_contents(app: &mut App, ui: &mut egui::Ui, table: Table<'_>) {
             headings,
             ..
         } = song_rows;
-        // Past the top of the page the column titles stay, under the toolbar.
-        let stuck_at = ui.clip_rect().top() + super::mcloud::topbar::HEIGHT;
+        // Past the top of the page the column titles stay, under the toolbar,
+        // which a banner has cleared for the page already.
+        let stuck_at = ui.clip_rect().top()
+            + if super::shows_banner(app, &table.page) {
+                0.0
+            } else {
+                super::mcloud::topbar::HEIGHT
+            };
         if mcloud
             && show_header
             && header_top < stuck_at

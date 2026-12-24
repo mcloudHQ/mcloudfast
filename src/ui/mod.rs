@@ -460,9 +460,24 @@ fn central(app: &mut App, ui: &mut egui::Ui) {
             if !mcloud && artist_tint.is_none() {
                 topbar::show(app, ui);
             }
+            let inset = if app.settings.sidebar_visible {
+                0.0
+            } else {
+                theme::titlebar_inset(ui.ctx())
+            };
             // One banner at a time: a song that will not play matters more
             // than a slow app, which waits its turn.
-            if app.dialog.is_none() && page != Page::Settings {
+            let bannered = shows_banner(app, &page);
+            if bannered {
+                // mcloud's toolbar floats over the panel, so the banner starts
+                // below it; the artist page has none to clear.
+                if mcloud {
+                    ui.add_space(if artist_tint.is_none() {
+                        mcloud::topbar::HEIGHT + inset
+                    } else {
+                        8.0 + inset
+                    });
+                }
                 if app.soloist_waiting() {
                     soloist::banner(app, ui);
                 } else if app.audio_key_banner {
@@ -476,14 +491,10 @@ fn central(app: &mut App, ui: &mut egui::Ui) {
                 crate::settings::Interface::Spotifast => 0,
                 crate::settings::Interface::Mcloud => mcloud::player::PAGE_CLEARANCE as i8,
             };
-            let inset = if app.settings.sidebar_visible {
-                0.0
-            } else {
-                theme::titlebar_inset(ui.ctx())
-            };
             // mcloud's toolbar floats over the page, which starts under it;
-            // the artist page has none and runs to the window's top.
-            let top_margin = if mcloud && artist_tint.is_none() {
+            // the artist page has none and runs to the window's top. A banner
+            // has cleared the toolbar for the page already.
+            let top_margin = if mcloud && artist_tint.is_none() && !bannered {
                 (mcloud::topbar::HEIGHT + inset) as i8
             } else {
                 4
@@ -563,6 +574,13 @@ fn central(app: &mut App, ui: &mut egui::Ui) {
                 topbar::show(app, &mut topbar_ui);
             }
         });
+}
+
+/// Whether a banner stands between the top bar and `page`.
+pub(super) fn shows_banner(app: &App, page: &Page) -> bool {
+    app.dialog.is_none()
+        && *page != Page::Settings
+        && (app.soloist_waiting() || app.audio_key_banner || app.slow_banner)
 }
 
 /// Where the "Why?" link of the slow-app banner leads.
@@ -649,10 +667,14 @@ fn banner(
     use crate::i18n::gettext;
     let palette = app.palette;
     let locale = app.locale;
+    let side = match app.settings.interface {
+        crate::settings::Interface::Spotifast => widgets::PAGE_PADDING,
+        crate::settings::Interface::Mcloud => mcloud::page_padding(ui.ctx()),
+    };
     Frame::new()
         .outer_margin(Margin {
-            left: widgets::PAGE_PADDING as i8,
-            right: widgets::PAGE_PADDING as i8,
+            left: side as i8,
+            right: side as i8,
             top: 0,
             bottom: 8,
         })

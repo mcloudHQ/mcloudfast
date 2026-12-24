@@ -4148,6 +4148,33 @@ mod tests {
         }
     }
 
+    /// mcloud's toolbar floats over the page: a banner starts below it, and
+    /// the page below the banner.
+    #[test]
+    fn mcloud_banners_clear_the_floating_toolbar() {
+        use egui::accesskit::Role;
+
+        let (ctx, mut app) = accessible_app("mcloud-banner");
+        app.settings.interface = crate::settings::Interface::Mcloud;
+        app.audio_key_banner = true;
+        app.open(Page::Playlist("pl1".into()));
+        for _ in 0..3 {
+            accessible_frame(&ctx, &mut app, vec![]);
+        }
+        let tree = accessible_frame(&ctx, &mut app, vec![]);
+        let bounds = |label: &str| {
+            let id = accessible_node(&tree, label, Role::Button);
+            let (_, node) = tree.nodes.iter().find(|(node, _)| *node == id).unwrap();
+            node.bounds().unwrap()
+        };
+        let toolbar = f64::from(crate::ui::mcloud::topbar::HEIGHT);
+        let close = bounds("Close banner");
+        assert!(close.y0 >= toolbar, "{close:?} is under the toolbar");
+        let play = bounds("Play on another device");
+        assert!(play.y0 >= close.y0, "{play:?}");
+        app.backend.shutdown();
+    }
+
     #[test]
     fn personal_app_intro_can_be_dismissed_or_open_setup_with_keyboard_focus() {
         use egui::accesskit::{Action as AccessibleAction, Role};
