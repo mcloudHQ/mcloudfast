@@ -59,7 +59,7 @@ Spotify istemcisinin adını gönderme.
 
 - `origin`: github.com/f0rknturkoglu/mcloudfast, artık github.com/mcloudHQ/mcloudfast
   adresine yönleniyor. Çalışma branch'i `main`.
-- `upstream`: crmne/spotifast. Taban şu an **0.18.1-beta.3** (`89a7c12e`, etiketi yok). Geçmiş tek bir başlangıç
+- `upstream`: crmne/spotifast. Taban şu an **0.18.1-beta.3** ve ardından gelen iki test düzeltmesi (`89b34646`). Geçmiş tek bir başlangıç
   commit'ine sıkıştırıldığı için güncelleme `git merge` ile değil, yama olarak
   gelir (bkz. "Upstream güncellemesi").
 - Yerelde `backup/full-history` ve `backup/upstream-main` yedek branch'leri var.
@@ -76,7 +76,7 @@ Spotify istemcisinin adını gönderme.
    gelmeyebilir, onları elle aktar.
 5. `#~` ile başlayan eski kayıtları temizle, script'i yeniden çalıştır.
 
-Son taban: 0.18.0 → 0.18.1-beta.3. Bir sonraki yamanın eski tabanı `89a7c12e`.
+Son taban: 0.18.0 → 0.18.1-beta.3. Bir sonraki yamanın eski tabanı `89b34646`.
 Bu bir ön sürüm; Spotifast 0.18.1 çıkınca oradan devam et.
 
 0.18.1-beta.3 ile gelenler ve bizdeki karşılıkları:
@@ -92,9 +92,6 @@ Bu bir ön sürüm; Spotifast 0.18.1 çıkınca oradan devam et.
 - **Diller:** Endonezce ve Vietnamca ile 18 oldu. `.po` dosyalarını `msgcat` ile
   varsayılan genişlikte yaz: `--no-wrap` ile yazılınca `tests/localization.rs`
   bir kayıt fazla sayıyor.
-- **Bu Mac'te upstream'de de kalan iki test:**
-  `the_top_bar_never_overlaps_at_the_minimum_a_narrow_monitor_allows` ve
-  `a_discography_category_keeps_the_page_scrolled_while_it_loads`.
 
 Cargo sürümü bilerek `0.18.1`: yayın iş akışı ve `src/releases.rs` yalnızca
 `X` ya da `X-beta.N` tanır. Sonraki betanın adı `mcloudfast-v0.18.1-beta.1`.

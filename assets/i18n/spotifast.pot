@@ -9,7 +9,7 @@ msgstr ""
 "Project-Id-Version: Spotifast\n"
 "Report-Msgid-Bugs-To: https://github.com/crmne/spotifast/issues/new?"
 "template=translation.yml\n"
-"POT-Creation-Date: 2026-12-24 18:27+0300\n"
+"POT-Creation-Date: 2026-12-24 22:25+0300\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -168,7 +168,7 @@ msgstr ""
 msgid "Spotify audio disconnected. Reconnecting local playback"
 msgstr ""
 
-#: src/app.rs:5282 src/app.rs:36589 src/ui/artist.rs:449 src/ui/artist.rs:476
+#: src/app.rs:5282 src/app.rs:36591 src/ui/artist.rs:449 src/ui/artist.rs:476
 #: src/ui/artist.rs:606 src/ui/collection.rs:4280 src/ui/friends.rs:314
 #: src/ui/home.rs:123 src/ui/keys.rs:399 src/ui/palette.rs:135
 #: src/ui/sidebar.rs:347 src/ui/widgets.rs:1442 src/ui/winamp/playlist.rs:658
@@ -179,7 +179,7 @@ msgstr ""
 msgid "Radio"
 msgstr ""
 
-#: src/app.rs:5308 src/app.rs:36584 src/ui/collection.rs:3993
+#: src/app.rs:5308 src/app.rs:36586 src/ui/collection.rs:3993
 #: src/ui/collection.rs:4288 src/ui/mcloud/search.rs:402
 #: src/ui/mcloud/search.rs:1171 src/ui/sidebar.rs:341
 msgid "Playlist"
@@ -255,7 +255,7 @@ msgid "Queue cleared"
 msgstr ""
 
 #. Translators: Keep {date} unchanged. It is a date in YYYY-MM-DD form.
-#: src/app.rs:9426 src/app.rs:36574
+#: src/app.rs:9426 src/app.rs:36576
 #, rust-format
 msgid "Queue {date}"
 msgstr ""
@@ -650,7 +650,7 @@ msgstr ""
 
 #. Translators: Keep {track} unchanged. It is the name of the song,
 #. playlist, album, or artist the radio is based on, not translated.
-#: src/app.rs:36594 src/app/radio.rs:38
+#: src/app.rs:36596 src/app/radio.rs:38
 #, rust-format
 msgid "{track} Radio"
 msgstr ""

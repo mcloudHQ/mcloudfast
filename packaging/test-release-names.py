@@ -18,9 +18,13 @@ class ReleaseNamesTest(unittest.TestCase):
     def test_current_version_has_written_release_notes_before_tagging(self):
         root = Path(__file__).resolve().parent.parent
         version = tomllib.loads((root / "Cargo.toml").read_text())["package"]["version"]
-        notes = root / "packaging/release-notes" / f"v{version}.md"
-        self.assertTrue(notes.is_file(), f"Write {notes} before tagging the release")
-        self.assertTrue(notes.read_text().strip(), "Release notes must not be empty")
+        # mcloudfast's releases are the version itself or a beta of it.
+        folder = root / "packaging/release-notes"
+        name = f"mcloudfast-v{version}"
+        notes = [*folder.glob(f"{name}.md"), *folder.glob(f"{name}-beta.*.md")]
+        self.assertTrue(notes, f"Write {folder / name}.md or a beta's before tagging the release")
+        for note in notes:
+            self.assertTrue(note.read_text().strip(), "Release notes must not be empty")
 
     def test_checksums_cover_every_download_and_are_repeatable(self):
         with tempfile.TemporaryDirectory() as directory:
