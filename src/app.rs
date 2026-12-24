@@ -791,6 +791,7 @@ pub struct App {
     pub duotone_tiles: crate::images::DuotoneTiles,
     /// Spotify's Browse categories, and when to ask again after a failure.
     pub browse_tiles: Loadable<Vec<crate::session_reads::BrowseTile>>,
+    /// `None` after a failure leaves it at that until the next session.
     pub browse_tiles_retry: Option<std::time::Instant>,
     /// Public profiles opened this session, by user id.
     pub user_pages: HashMap<String, Loadable<std::sync::Arc<crate::session_reads::UserPage>>>,
@@ -3512,15 +3513,8 @@ impl App {
                     self.set_user_name(id.clone(), name);
                     self.set_user_image(id, image);
                 }
-                Event::BrowseTiles { result } => {
-                    self.browse_tiles = match result {
-                        Ok(tiles) => Loadable::Loaded(tiles),
-                        Err(error) => {
-                            self.browse_tiles_retry =
-                                Some(std::time::Instant::now() + BROWSE_TILES_RETRY);
-                            Loadable::Failed(error)
-                        }
-                    };
+                Event::BrowseTiles { result, refused } => {
+                    self.receive_browse_tiles(result, refused);
                 }
                 Event::UserPage { id, result } => {
                     let page = match result {
@@ -8943,13 +8937,31 @@ impl App {
             Loadable::NotLoaded => true,
             Loadable::Failed(_) => self
                 .browse_tiles_retry
-                .is_none_or(|at| std::time::Instant::now() >= at),
+                .is_some_and(|at| std::time::Instant::now() >= at),
             Loadable::Loading | Loadable::Loaded(_) => false,
         };
         if due {
             self.browse_tiles = Loadable::Loading;
             self.backend.send(Command::BrowseTiles);
         }
+    }
+
+    /// Keeps Browse's categories, or when to ask for them again. An app that
+    /// Spotify `refused` gets the same answer however often it asks, so the
+    /// next request waits for the next session.
+    fn receive_browse_tiles(
+        &mut self,
+        result: Result<Vec<crate::session_reads::BrowseTile>, String>,
+        refused: bool,
+    ) {
+        self.browse_tiles = match result {
+            Ok(tiles) => Loadable::Loaded(tiles),
+            Err(error) => {
+                self.browse_tiles_retry =
+                    (!refused).then(|| std::time::Instant::now() + BROWSE_TILES_RETRY);
+                Loadable::Failed(error)
+            }
+        };
     }
 
     /// Asks for a profile the first time it is shown; `retry` asks again.
@@ -27343,6 +27355,24 @@ mod tests {
         assert!(matches!(app.browse_tiles, Loadable::Failed(_)));
         app.browse_tiles_retry = Some(std::time::Instant::now() - BROWSE_TILES_RETRY);
         app.request_browse_tiles();
+        assert!(matches!(app.browse_tiles, Loadable::Loading));
+    }
+
+    /// An app Spotify refuses was asked for again every 20 seconds for as
+    /// long as Browse was open. One request a session is enough.
+    #[test]
+    fn browse_leaves_a_refusal_alone_until_the_next_session() {
+        let mut app = test_app("browse-refused");
+        app.receive_browse_tiles(Err("no session".into()), false);
+        assert!(app.browse_tiles_retry.is_some(), "other failures ask again");
+
+        app.receive_browse_tiles(Err("not allowed".into()), true);
+        app.request_browse_tiles();
+        assert!(matches!(app.browse_tiles, Loadable::Failed(_)));
+
+        app.handle_playback(LocalPlayback::Ready {
+            device_id: "device".into(),
+        });
         assert!(matches!(app.browse_tiles, Loadable::Loading));
     }
 

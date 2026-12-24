@@ -1197,6 +1197,9 @@ pub enum Event {
     },
     BrowseTiles {
         result: Result<Vec<session_reads::BrowseTile>, String>,
+        /// Spotify answered that this app may not ask, so asking again soon
+        /// gets the same answer.
+        refused: bool,
     },
     UserPage {
         id: String,
@@ -5118,28 +5121,39 @@ impl Worker {
     fn fetch_browse_tiles(&self) {
         let events = self.events.clone();
         let waker = self.waker.clone();
-        let send = move |result| {
-            let _ = events.send(Event::BrowseTiles { result });
+        let send = move |result, refused| {
+            let _ = events.send(Event::BrowseTiles { result, refused });
             waker.wake();
         };
         let (Some(engine), Some(web)) = (self.engine.clone(), self.api.prerelease_http_client())
         else {
-            return send(Err("Browse needs the playback session.".into()));
+            return send(Err("Browse needs the playback session.".into()), false);
         };
         tokio::spawn(async move {
             let read = tokio::time::timeout(
                 Duration::from_secs(15),
                 session_reads::browse_tiles(engine.session(), &web),
             );
-            let result = read
-                .await
-                .map_err(|_| "Spotify took too long to answer.".to_string())
-                .and_then(|result| result.map_err(|error| format!("{error:#}")));
-            match &result {
-                Ok(tiles) => log::debug!("Browse categories: {}", tiles.len()),
-                Err(error) => log::warn!("Browse categories unavailable: {error}"),
+            let result = match read.await {
+                Ok(result) => result,
+                Err(_) => Err(anyhow::anyhow!("Spotify took too long to answer.")),
+            };
+            let status = result
+                .as_ref()
+                .err()
+                .and_then(|error| error.downcast_ref::<crate::api::ApiError>())
+                .and_then(crate::api::ApiError::status);
+            match (&result, status) {
+                (Ok(tiles), _) => log::debug!("Browse categories: {}", tiles.len()),
+                (Err(error), Some(status)) => {
+                    log::warn!("Browse categories unavailable (HTTP {status}): {error}");
+                }
+                (Err(error), None) => log::warn!("Browse categories unavailable: {error}"),
             }
-            send(result);
+            send(
+                result.map_err(|error| format!("{error:#}")),
+                status == Some(403),
+            );
         });
     }
 

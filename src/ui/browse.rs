@@ -174,7 +174,7 @@ struct McloudTile {
 
 fn mcloud_tiles(app: &mut App, ctx: &egui::Context) -> Vec<McloudTile> {
     app.request_browse_tiles();
-    if matches!(app.browse_tiles, Loadable::Failed(_)) {
+    if matches!(app.browse_tiles, Loadable::Failed(_)) && app.browse_tiles_retry.is_some() {
         // Nothing else draws this page again to ask once more.
         ctx.request_repaint_after(crate::app::BROWSE_TILES_RETRY);
     }

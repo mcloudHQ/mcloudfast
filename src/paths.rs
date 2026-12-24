@@ -26,7 +26,13 @@ const SPOTIFAST: fastframe_dirs::App =
 /// [`SPOTIFAST`], which only the installer knows how to find.
 const IMPORT_FROM: &str = "MCLOUDFAST_IMPORT_FROM";
 
-const NOT_COPIED: &[&str] = &["instance", "spotifast.log", "spotifast.1.log", "panic.log"];
+const NOT_COPIED: &[&str] = &[
+    "instance",
+    "spotifast.log",
+    "spotifast.1.log",
+    "spotifast.previous.log",
+    "panic.log",
+];
 
 /// What a first start leaves with Spotifast besides [`NOT_COPIED`]: Soloist,
 /// whose files a running player holds and which is fetched again, and the Web
