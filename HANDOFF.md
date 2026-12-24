@@ -33,12 +33,16 @@ Appearance → Interface style**.
   betiklerini dener ve taslak sürüm oluşturur. Beta adı `-beta.N` olmalı.
   `v*` etiketi atma, upstream'in `release.yml` dosyasını çalıştırır.
 
-## İlk beta yayında (24 Aralık 2026)
+## Yayındaki sürüm: 0.18.1-beta.1 (24 Aralık 2026)
 
-`mcloudfast-v0.18.0-beta.1` herkese açık. macOS paketi bir Mac'te gerçek hesapla
-denendi: kurulum, giriş, ses, uygulama açıkken güncelleme ve kaldırma çalışıyor,
-Spotifast'e dokunulmuyor. Mac'te medya tuşları, koyu tema ve sözler henüz
-denenmedi.
+`mcloudfast-v0.18.1-beta.1` herkese açık. macOS paketi bir Mac'te gerçek hesapla
+denendi: `0.18.0-beta.1` üstüne güncelleme, girişin korunması, Browse resimleri,
+sanatçı fotoğrafı ve Top Songs çalışıyor. Medya tuşları, koyu tema ve sözler
+Mac'te, Windows ve Linux paketleri ise gerçek hesapla henüz denenmedi.
+
+**Sürüm çıkarırken:** GitHub 15 dakika boş Mac makinesi bulamazsa `macos` işi
+iptal olur ve taslak oluşmaz. `gh run rerun <id> --failed` ile yalnızca o iş
+yeniden başlar.
 
 **Keychain şifresi.** Paket Apple sertifikasıyla imzalı değil, macOS her yeni
 sürümü farklı bir uygulama sayıyor. Bu yüzden güncellemeden sonraki ilk açılışta
@@ -50,7 +54,7 @@ Developer ID imzasını destekliyor. Bunun soruyu bitirdiği denenmedi.
 (Pathfinder), aynı oturum ve aynı istekle `mcloudfast/` adına
 `403 Client/request not allowed`, `Spotifast/` adına 200 veriyor. İsim değişince
 (`12c9c98`) Browse resimleri, dinlenme sayıları ve sanatçı başlıkları bozulmuştu,
-yayındaki `0.18.0-beta.1` de böyle. Kullanıcının kararıyla yalnızca bu sorgular
+`0.18.0-beta.1` böyle çıktı, `0.18.1-beta.1` düzeltti. Kullanıcının kararıyla yalnızca bu sorgular
 `Spotifast/<sürüm>` adını gönderiyor: hepsi `http::partner_post` ile başlamalı.
 Web API ve gerisi `mcloudfast/`. 24 Aralık'ta gerçek hesapla doğrulandı. Resmi
 Spotify istemcisinin adını gönderme.

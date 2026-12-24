@@ -26,7 +26,7 @@ Then follow [Sign in](https://github.com/mcloudHQ/mcloudfast#sign-in), including
 
 ## Known limits
 
-Spotify currently refuses the requests behind the Browse pictures and the play counts of songs. Browse shows plain coloured tiles instead, and play counts stay hidden. New releases and Made for you use a slower, less exact source.
+Browse shows plain coloured tiles instead of pictures, artist pages lack their wide photos, and play counts are missing. **[0.18.1-beta.1](https://github.com/mcloudHQ/mcloudfast/releases/tag/mcloudfast-v0.18.1-beta.1) fixes this**, so please update.
 
 ## Please test
 
