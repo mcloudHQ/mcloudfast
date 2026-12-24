@@ -300,7 +300,7 @@ fn write_reply(out: &mut impl std::io::Write, text: &str) -> i32 {
 /// sandbox's app id, which Flatpak always sets in `FLATPAK_ID`.
 #[cfg(target_os = "linux")]
 fn desktop_entry() -> String {
-    fastframe_desktop::desktop_entry("spotifast")
+    fastframe_desktop::desktop_entry(spotifast::brand::SLUG)
 }
 
 /// The `nowplaying` snapshot as one human-readable line.

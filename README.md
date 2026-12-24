@@ -11,6 +11,13 @@
 
 ---
 
+> [!NOTE]
+> **mcloudfast is in early development.** It is good enough to use every day,
+> but expect rough edges, and parts of mcloud's design that are not here yet.
+> If something breaks or looks wrong,
+> [open an issue](https://github.com/mcloudHQ/mcloudfast/issues) and say which
+> system you use. A screenshot helps.
+
 ## What it is
 
 mcloudfast brings the design of the [mcloud](https://github.com/mcloudHQ/mcloud)
@@ -31,23 +38,42 @@ You need Spotify Premium.
 **Windows:** open PowerShell and run:
 
 ```powershell
-iwr -useb https://raw.githubusercontent.com/mcloudHQ/mcloudfast/main/install.ps1 | iex
+irm https://raw.githubusercontent.com/mcloudHQ/mcloudfast/main/install.ps1 | iex
 ```
 
-It installs mcloudfast for your user, adds it to the Start menu and opens it.
-Run the same command again to update.
+**macOS and Linux:** open a terminal and run:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/mcloudHQ/mcloudfast/main/install.sh | sh
+```
+
+The command installs mcloudfast for your user, adds it to your apps and opens
+it. Your system needs to be Windows 10 or 11, macOS 11 or newer, or a Linux
+with glibc 2.39 or newer, such as Ubuntu 24.04. The macOS and Linux versions
+have had little testing so far, so reports from there are especially welcome.
 
 If you already use Spotifast, mcloudfast starts with a copy of its settings
 and your Client ID, so you only press **Sign in** once. Spotifast stays
 installed, signed in and unchanged.
 
-To uninstall:
+### Update
+
+mcloudfast tells you when there is a new version. Press **Update**, or run the
+same command again. Your settings and sign-in stay.
+
+### Uninstall
 
 ```powershell
-& ([scriptblock]::Create((iwr -useb https://raw.githubusercontent.com/mcloudHQ/mcloudfast/main/install.ps1))) -Uninstall
+& ([scriptblock]::Create((irm https://raw.githubusercontent.com/mcloudHQ/mcloudfast/main/install.ps1))) -Uninstall
 ```
 
-**macOS and Linux:** build it yourself for now.
+```sh
+curl -fsSL https://raw.githubusercontent.com/mcloudHQ/mcloudfast/main/install.sh | sh -s -- --uninstall
+```
+
+The downloads are not signed with a paid Windows or Apple certificate. If you
+would rather not run them, you can read the scripts first or
+[build it yourself](#build).
 
 ## Sign in
 
@@ -94,7 +120,8 @@ cargo run --features demo -- --demo --demo-show mcloud
 | Settings | `%APPDATA%\mcloudHQ\mcloudfast` | `~/.config/mcloudfast` | `~/Library/Application Support/io.github.mcloudHQ.mcloudfast` |
 | Session, history and cache | `%LOCALAPPDATA%\mcloudHQ\mcloudfast` | `~/.local/state/mcloudfast`, `~/.cache/mcloudfast` | the same folder, `~/Library/Caches/io.github.mcloudHQ.mcloudfast` |
 
-mcloudfast has no telemetry and does not check for updates by itself.
+mcloudfast has no telemetry. Once a day it asks GitHub whether there is a new
+version, which you can turn off in **Settings > Updates**.
 Upstream's pages under `docs/` describe Spotifast and use its folder names.
 
 ## Credits

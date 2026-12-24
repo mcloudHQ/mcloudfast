@@ -1,30 +1,50 @@
 name: mcloudfast release
 
-# mcloudfast's own downloads, which install.ps1 fetches. Upstream's release
-# workflow (release.yml) answers to v* tags and publishes Spotifast's packages,
-# so these tags start with the app's name instead: mcloudfast-v0.18.0-beta.1.
+# mcloudfast's own downloads, which install.ps1 and install.sh fetch.
+# Upstream's release workflow (release.yml) answers to v* tags and publishes
+# Spotifast's packages, so these tags start with the app's name instead:
+# mcloudfast-v0.18.0-beta.1. Started by hand it only builds, and the files are
+# in the run's artifacts.
 on:
   push:
     tags: ['mcloudfast-v*']
+  workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
-  windows:
-    runs-on: windows-latest
-    timeout-minutes: 90
+  version:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      release: ${{ steps.name.outputs.release }}
     steps:
       - uses: actions/checkout@v7
-      # The app reports the crate's version, so the tag may only add a suffix.
-      - name: The tag and the crate version must agree
-        shell: bash
+      # The app's version is the crate's, and a tag may only add a beta's
+      # number, which is all src/releases.rs compares.
+      - id: name
+        name: The tag and the crate version must agree
         run: |
           version=$(grep -m1 -E '^version[[:space:]]*=' Cargo.toml | sed -E 's/.*"([^"]+)".*/\1/')
-          case "$GITHUB_REF_NAME" in
-            "mcloudfast-v$version" | "mcloudfast-v$version-"*) ;;
-            *) echo "::error::$GITHUB_REF_NAME does not name version $version"; exit 1 ;;
-          esac
+          release="$version"
+          if [ "$GITHUB_REF_TYPE" = tag ]; then
+            release="${GITHUB_REF_NAME#mcloudfast-v}"
+            if [ "$release" != "$version" ] && ! grep -qxE "${version//./\\.}-beta\.[0-9]+" <<< "$release"; then
+              echo "::error::$GITHUB_REF_NAME names neither $version nor a beta of it, such as $version-beta.1"
+              exit 1
+            fi
+          fi
+          echo "release=$release" >> "$GITHUB_OUTPUT"
+
+  windows:
+    needs: version
+    runs-on: windows-latest
+    timeout-minutes: 90
+    env:
+      MCLOUDFAST_RELEASE: ${{ needs.version.outputs.release }}
+    steps:
+      - uses: actions/checkout@v7
       - run: rustup target add x86_64-pc-windows-msvc
       # As in release.yml: libprojectM needs GLEW, Ninja and the MSVC tools.
       - run: vcpkg install glew:x64-windows-static
@@ -46,13 +66,124 @@ jobs:
           & dist\mcloudfast.exe --version
           if ($LASTEXITCODE -ne 0) { throw 'The program does not start.' }
           Compress-Archive -Path dist\* -DestinationPath mcloudfast-windows-x64.zip
-      # A draft, so a person reads the notes before anyone can download it.
-      - name: Draft release
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
+      - name: Try the installer
+        shell: powershell
         run: |
+          foreach ($run in 'install', 'update') {
+            .\install.ps1 -Zip mcloudfast-windows-x64.zip -NoLaunch
+            & "$env:LOCALAPPDATA\Programs\mcloudfast\mcloudfast.exe" --version
+          }
+          .\install.ps1 -Uninstall
+          if (Test-Path "$env:LOCALAPPDATA\Programs\mcloudfast") { throw 'It is still there.' }
+      - uses: actions/upload-artifact@v7
+        with:
+          name: windows-x64
+          path: mcloudfast-windows-x64.zip
+          if-no-files-found: error
+
+  macos:
+    needs: version
+    runs-on: macos-latest
+    timeout-minutes: 120
+    env:
+      MCLOUDFAST_RELEASE: ${{ needs.version.outputs.release }}
+    steps:
+      - uses: actions/checkout@v7
+      - run: rustup target add aarch64-apple-darwin x86_64-apple-darwin
+      - run: cargo build --release --locked --target aarch64-apple-darwin
+      - run: cargo build --release --locked --target x86_64-apple-darwin
+      # Signed ad hoc, which is all an app needs to run on the computer curl
+      # downloaded it to. There is no Apple certificate.
+      - name: Package
+        run: |
+          lipo -create -output mcloudfast \
+            target/aarch64-apple-darwin/release/spotifast \
+            target/x86_64-apple-darwin/release/spotifast
+          mkdir dist
+          bash packaging/macos/bundle.sh mcloudfast dist/mcloudfast.app "$MCLOUDFAST_RELEASE"
+          tar -czf mcloudfast-macos-universal.tar.gz -C dist mcloudfast.app
+      - name: Try the installer
+        env:
+          MCLOUDFAST_ARCHIVE: mcloudfast-macos-universal.tar.gz
+        run: |
+          for run in install update; do
+            sh install.sh --no-launch
+            /Applications/mcloudfast.app/Contents/MacOS/mcloudfast --version
+            codesign --verify --strict /Applications/mcloudfast.app
+          done
+          sh install.sh --uninstall
+          test ! -e /Applications/mcloudfast.app
+      - uses: actions/upload-artifact@v7
+        with:
+          name: macos-universal
+          path: mcloudfast-macos-universal.tar.gz
+          if-no-files-found: error
+
+  linux:
+    needs: version
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            name: linux-x64
+          - os: ubuntu-24.04-arm
+            name: linux-arm64
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    env:
+      MCLOUDFAST_RELEASE: ${{ needs.version.outputs.release }}
+      ARCHIVE: mcloudfast-${{ matrix.name }}.tar.gz
+    steps:
+      - uses: actions/checkout@v7
+      # As in release.yml.
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y libasound2-dev libpipewire-0.3-dev libxkbcommon-dev \
+            libwayland-dev libgl1-mesa-dev cmake libclang-dev desktop-file-utils
+      - run: cargo build --release --locked
+      - name: Package
+        run: |
+          mkdir dist
+          cp target/release/spotifast dist/mcloudfast
+          cp packaging/icons/spotifast.svg dist/mcloudfast.svg
+          cp README.md LICENSE dist/
+          tar -czf "$ARCHIVE" -C dist mcloudfast mcloudfast.svg README.md LICENSE
+      - name: Try the installer
+        run: |
+          for run in install update; do
+            MCLOUDFAST_ARCHIVE="$ARCHIVE" sh install.sh --no-launch
+            ~/.local/bin/mcloudfast --version
+            desktop-file-validate ~/.local/share/applications/mcloudfast.desktop
+          done
+          sh install.sh --uninstall
+          test ! -e ~/.local/bin/mcloudfast
+          test ! -e ~/.local/share/applications/mcloudfast.desktop
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.name }}
+          path: mcloudfast-${{ matrix.name }}.tar.gz
+          if-no-files-found: error
+
+  # A draft, so a person reads the notes before anyone can download it.
+  draft:
+    if: github.ref_type == 'tag'
+    needs: [version, windows, macos, linux]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      RELEASE: ${{ needs.version.outputs.release }}
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          path: files
+          merge-multiple: true
+      - run: |
           prerelease=()
-          case "$GITHUB_REF_NAME" in *-v*-*) prerelease=(--prerelease) ;; esac
-          gh release create "$GITHUB_REF_NAME" mcloudfast-windows-x64.zip --draft --verify-tag \
-            --title "mcloudfast ${GITHUB_REF_NAME#mcloudfast-v}" --notes "" "${prerelease[@]}"
+          case "$RELEASE" in *-beta.*) prerelease=(--prerelease) ;; esac
+          gh release create "$GITHUB_REF_NAME" files/* --draft --verify-tag \
+            --title "mcloudfast $RELEASE" --notes "" "${prerelease[@]}"

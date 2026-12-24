@@ -76,6 +76,9 @@ fn place(from: &Path, to: &Path, signed_in: Option<&Path>) -> std::io::Result<()
     if let Some(source) = signed_in {
         crate::credentials::adopt_profile(&partial, source)?;
         crate::credentials::leave_web_grants(&partial)?;
+        if cfg!(target_os = "macos") {
+            crate::credentials::adopt_nothing(&partial)?;
+        }
     }
     // The folder may be there already: the single-instance lock is taken
     // before the folders are looked up. What it holds stays.
@@ -653,7 +656,10 @@ mod tests {
         // What it saved is found under Spotifast's profile, and kept under one
         // of this app's own.
         assert!(own.state.join("credential-profile").exists());
-        assert!(own.state.join("credential-profile-source").exists());
+        assert_eq!(
+            own.state.join("credential-profile-source").exists(),
+            !cfg!(target_os = "macos")
+        );
         assert!(!spotifast.state.join("credential-profile").exists());
         assert!(spotifast.history_file().exists());
 
@@ -705,7 +711,10 @@ mod tests {
         assert!(import(&own, &spotifast).unwrap());
 
         assert!(own.settings_file().exists() && own.history_file().exists());
-        assert!(own.state.join("credential-profile-source").exists());
+        assert_eq!(
+            own.state.join("credential-profile-source").exists(),
+            !cfg!(target_os = "macos")
+        );
         std::fs::remove_dir_all(root).unwrap();
     }
 

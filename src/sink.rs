@@ -1036,7 +1036,7 @@ const MEDIA_NAME: &str = "Spotify playback";
 pub fn name_in_mixers() {
     let _ = fastframe_audio::set_app_info(fastframe_audio::AppInfo {
         name: crate::brand::NAME.to_owned(),
-        icon: Some("spotifast".to_owned()),
+        icon: Some(crate::brand::SLUG.to_owned()),
     });
 }
 

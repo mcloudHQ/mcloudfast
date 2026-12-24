@@ -745,6 +745,13 @@ pub fn adopt_profile(copy: &Path, source: &Path) -> std::io::Result<()> {
     fastframe_file::write(&copy.join(PROFILE_FILE), own)
 }
 
+/// Makes `state`, which [`adopt_profile`] gave another app's grants, start
+/// with none of them. On macOS each one it read would open a Keychain prompt
+/// for the person's password.
+pub fn adopt_nothing(state: &Path) -> std::io::Result<()> {
+    std::fs::remove_file(state.join(ADOPT_FILE))
+}
+
 /// Makes `state`, which [`adopt_profile`] gave another app's grants, leave
 /// that app's Web API ones alone. Spotify may replace a refresh token each time
 /// it is used, so of two apps on one grant the first to refresh it could sign

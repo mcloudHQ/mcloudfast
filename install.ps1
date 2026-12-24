@@ -1,7 +1,7 @@
 # mcloudfast - one-line installer for Windows.
 #
-#   iwr -useb https://raw.githubusercontent.com/mcloudHQ/mcloudfast/main/install.ps1 | iex
-#   & ([scriptblock]::Create((iwr -useb https://raw.githubusercontent.com/mcloudHQ/mcloudfast/main/install.ps1))) -Uninstall
+#   irm https://raw.githubusercontent.com/mcloudHQ/mcloudfast/main/install.ps1 | iex
+#   & ([scriptblock]::Create((irm https://raw.githubusercontent.com/mcloudHQ/mcloudfast/main/install.ps1))) -Uninstall
 #
 # Installs the newest release for this user, without administrator rights, and
 # opens it. Running it again updates it. Spotifast is not needed; when it is
@@ -9,7 +9,7 @@
 # itself is left as it was, signed in.
 #
 # Keep this file pure ASCII: Windows PowerShell 5.1 reads BOM-less files as
-# ANSI, and a BOM breaks `iwr | iex`. Turkish text goes through T with \u escapes.
+# ANSI, and a BOM breaks `irm | iex`. Turkish text goes through T with \u escapes.
 param(
   [switch]$Uninstall,
   # A release's zip already on this computer, to install without downloading.

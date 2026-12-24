@@ -23,10 +23,14 @@ Appearance → Interface style**.
   anahtarını değiştirebilir ve iki uygulamadan biri oturumdan düşebilir.
 - **Güncelleyici:** `updates::ENABLED = false`. Kapalı kalmalı, yoksa
   Spotifast'in kendi sürümünü bizim yerimize kurar.
-- **Kurulum:** `install.ps1`, en yeni sürümdeki `mcloudfast-windows-x64.zip`
-  dosyasını indirir. Aynı komut günceller.
+- **Yeni sürüm bildirimi:** `src/releases.rs`. Günde bir kez GitHub'daki
+  sürümlerimize bakar. "Update" düğmesi kurulum betiğini çalıştırır.
+- **Kurulum:** Windows için `install.ps1`, macOS ve Linux için `install.sh`.
+  En yeni sürümdeki dosyayı indirir, aynı komut günceller. macOS'ta Spotifast'in
+  kayıtlı anahtarları alınmaz, yoksa sistem kullanıcıya şifre sorar.
 - **Sürüm çıkarma:** `mcloudfast-v0.18.0-beta.1` gibi bir etiket
-  `mcloudfast-release.yml` iş akışını başlatır ve taslak sürüm oluşturur.
+  `mcloudfast-release.yml` iş akışını başlatır: üç sistem için derler, kurulum
+  betiklerini dener ve taslak sürüm oluşturur. Beta adı `-beta.N` olmalı.
   `v*` etiketi atma, upstream'in `release.yml` dosyasını çalıştırır.
 
 ## Repo

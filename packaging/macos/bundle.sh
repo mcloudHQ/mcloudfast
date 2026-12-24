@@ -1,5 +1,5 @@
 #!/bin/bash
-# Build Spotifast.app from a GUI binary, on a macOS machine.
+# Build mcloudfast.app from a GUI binary, on a macOS machine.
 #
 #   packaging/macos/bundle.sh <binary> <output.app> <version>
 #
@@ -18,8 +18,8 @@ here="$(cd "$(dirname "$0")" && pwd)"
 rm -rf "$app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 
-executable=Spotifast
-identifier=rocks.spotifast.Spotifast
+executable=mcloudfast
+identifier=io.github.mcloudHQ.mcloudfast
 cp "$binary" "$app/Contents/MacOS/$executable"
 chmod 755 "$app/Contents/MacOS/$executable"
 # The build number has to be numbers: a release candidate's -rc1 comes off.
@@ -31,6 +31,8 @@ sed -e "s/__VERSION__/$version/g" -e "s/__BUILD__/$build/g" \
 # SMAppService registers this agent from the bundle instead (#122).
 mkdir -p "$app/Contents/Library/LaunchAgents"
 cp "$here/autostart.plist" "$app/Contents/Library/LaunchAgents/$identifier.autostart.plist"
+
+cp "$here/../../LICENSE" "$app/Contents/Resources/LICENSE"
 
 iconset="$(mktemp -d)/spotifast.iconset"
 mkdir -p "$iconset"
